@@ -1,13 +1,23 @@
+import { useEffect } from 'react'
 import { Icon } from '@/components/Icon'
-import { ALL_PERMISSIONS, PERMISSION_TREE } from '@/data/adminMock'
+import { flattenPermissionGroups, toPermissionGroups } from '@/lib/permissionTree'
 import { useAdminStore } from '@/store/useAdminStore'
 
 const TYPE_LABEL: Record<number, string> = { 1: '菜单', 2: '按钮', 3: '接口' }
 
 export default function PermissionsPage() {
   const roles = useAdminStore((s) => s.roles)
-  const total = ALL_PERMISSIONS.length
-  const roots = PERMISSION_TREE.length
+  // api 模式由 refresh() 从 /permissions/tree 拉取；mock 模式初始值即演示树
+  const permissionTree = useAdminStore((s) => s.permissions)
+  const loadPermissionTree = useAdminStore((s) => s.loadPermissionTree)
+  const loadError = useAdminStore((s) => s.loadError)
+  useEffect(() => {
+    void loadPermissionTree()
+  }, [loadPermissionTree])
+  const groups = toPermissionGroups(permissionTree)
+  const allPermissions = flattenPermissionGroups(groups)
+  const total = allPermissions.length
+  const roots = groups.length
   const covered = new Set(roles.flatMap((r) => r.permIds)).size
 
   return (
@@ -71,8 +81,25 @@ export default function PermissionsPage() {
         </span>
       </div>
 
+      {loadError ? (
+        <div className="notice red" style={{ marginBottom: 12 }}>
+          <Icon name="i-warn" />
+          <span>{loadError}</span>
+        </div>
+      ) : null}
+
+      {groups.length === 0 ? (
+        <div className="notice amber">
+          <Icon name="i-warn" />
+          <span>
+            权限树为空。请确认后端 <code style={{ fontFamily: 'var(--mono)' }}>/permissions/tree</code> 已返回分组节点
+            （perm_type=1）；否则授权弹窗会把空分组误显示为「已全选」。
+          </span>
+        </div>
+      ) : null}
+
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 14, alignItems: 'start' }}>
-        {PERMISSION_TREE.map((g) => (
+        {groups.map((g) => (
           <div className="panel" key={g.id}>
             <div className="panel-head">
               <div>

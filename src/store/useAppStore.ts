@@ -24,7 +24,8 @@ import type {
   TicketLine,
 } from '@/types'
 
-const EMPLOYEE = { id: '1', name: '王芳', code: '1001', role: '值班店长', initial: '芳' }
+/** 中性占位：真实身份一律来自 /auth/me，未登录时不得显示任何具体人名 */
+const EMPLOYEE = { id: '', name: '', code: '', role: '', initial: '' }
 const STORE_NAME = '望江路店 · A01'
 
 /**
@@ -71,7 +72,7 @@ export interface LoginResult {
   ok: boolean
   field?: 'id' | 'pwd' | 'form'
   message?: string
-  /** 业务错误码：SYS_001 账号或口令错误、SYS_003 冻结/锁定（需倒计时） */
+  /** 业务错误码：AUTH_001 账号或口令错误、AUTH_003 冻结/锁定（需倒计时） */
   code?: string
 }
 
@@ -80,23 +81,23 @@ export interface LoginResult {
  * 真实模式一律以 /auth/me 返回的 permissions 为准，禁止把权限码硬编码到页面。
  */
 const DEMO_PERMISSIONS = [
-  'sys:employee:list',
-  'sys:employee:add',
-  'sys:employee:edit',
-  'sys:employee:leave',
-  'sys:employee:reset',
-  'sys:employee:grant',
-  'sys:quota:update',
-  'sys:role:list',
-  'sys:role:add',
-  'sys:role:edit',
-  'sys:role:del',
-  'sys:role:grant',
-  'sys:perm:list',
-  'sys:approval:list',
-  'sys:approval:submit',
-  'sys:approval:decide',
-  'sys:log:list',
+  'employee:list',
+  'employee:add',
+  'employee:edit',
+  'employee:leave',
+  'employee:reset',
+  'employee:grant',
+  'employee:quota',
+  'role:list',
+  'role:add',
+  'role:edit',
+  'role:del',
+  'role:grant',
+  'perm:list',
+  'approval:list',
+  'approval:submit',
+  'approval:decide',
+  'audit:read',
   'art:price:change',
   'stk:waste:record',
 ]
@@ -271,6 +272,8 @@ const storeCreator: StateCreator<AppStore> = (set, get) => ({
     }
     set({
       loggedIn: false,
+      // 退出后清空身份，避免登录页或下一班次残留上一个人的姓名
+      employee: { ...EMPLOYEE },
       modal: null,
       permissions: IS_API_MODE ? [] : DEMO_PERMISSIONS,
       approvalLimit: 0,
@@ -328,10 +331,15 @@ const storeCreator: StateCreator<AppStore> = (set, get) => ({
   inventory: INVENTORY.map((i) => ({ ...i })),
   expiryLogs: [
     { time: '09:58', title: 'B20261028-03 已加入今日处置清单', by: '效期扫描 · 系统' },
-    { time: '07:46', title: 'B20261024-02 已报损 2 盒，损耗 ¥86.40', by: '王芳 · 值班店长' },
+    { time: '07:46', title: 'B20261024-02 已报损 2 盒，损耗 ¥86.40', by: '效期扫描 · 系统' },
   ],
-  addExpiryLog: (title, by = '王芳 · 值班店长') =>
-    set((s) => ({ expiryLogs: [{ time: nowHM(), title, by }, ...s.expiryLogs].slice(0, 12) })),
+  addExpiryLog: (title, by) =>
+    set((s) => ({
+      expiryLogs: [
+        { time: nowHM(), title, by: by ?? `${s.employee.name || '店员'} · ${s.employee.role || '员工'}` },
+        ...s.expiryLogs,
+      ].slice(0, 12),
+    })),
 
   /* ---------------- 收银台 ---------------- */
   posLines: [

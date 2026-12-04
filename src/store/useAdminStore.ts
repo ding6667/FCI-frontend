@@ -78,6 +78,8 @@ interface AdminStore {
   loadError: string | null
 
   refresh: () => Promise<void>
+  /** 仅拉取权限树：权限页与角色授权树在 api 模式下按需加载，mock 模式沿用演示树 */
+  loadPermissionTree: () => Promise<void>
 
   /* 员工 #4 ~ #12 */
   /** 详情 #5：仅 API 模式真正请求，mock 模式直接读内存；失败时回退列表里的快照 */
@@ -104,6 +106,11 @@ const byId = <T extends { id: string }>(list: T[], id: string) => list.find((x) 
 
 const empNoOf = (list: EmployeeVO[], empId: string) => byId(list, empId)?.empNo ?? empId
 
+/** 把接口异常收敛成可展示的一句话，避免出现 "Error: xxx" 这类前缀 */
+function errorText(reason: unknown): string {
+  return reason instanceof Error ? reason.message : '接口请求失败'
+}
+
 /** 演示模式补日志：真实模式由服务端写，前端不再重复上报 */
 function demoLog(state: Pick<AdminStore, 'logs'>, input: LogInput): OperationLogVO[] {
   const now = new Date()
@@ -126,35 +133,49 @@ function demoLog(state: Pick<AdminStore, 'logs'>, input: LogInput): OperationLog
 }
 
 export const useAdminStore = create<AdminStore>()((set, get) => ({
-  employees: EMPLOYEES,
-  roles: ROLES,
-  permissions: PERMISSION_TREE,
-  approvals: APPROVALS,
-  logs: OPERATION_LOGS,
+  // api 模式未拉到服务端数据前保持空集，避免把演示数据当成真实数据渲染
+  employees: IS_API_MODE ? [] : EMPLOYEES,
+  roles: IS_API_MODE ? [] : ROLES,
+  // api 模式必须等 /permissions/tree 返回，不允许先用 mock 树顶替
+  permissions: IS_API_MODE ? [] : PERMISSION_TREE,
+  approvals: IS_API_MODE ? [] : APPROVALS,
+  logs: IS_API_MODE ? [] : OPERATION_LOGS,
   loading: false,
   loadError: null,
 
   refresh: async () => {
     if (!IS_API_MODE) return
     set({ loading: true, loadError: null })
+    // 每个接口独立结算：某一域无权限（403）不应让其余管理数据一起加载失败
+    const [empR, roleR, treeR, approvalR, logR] = await Promise.allSettled([
+      apiEmployeesPage({ current: 1, size: 200 }),
+      apiRolesPage({ current: 1, size: 100 }),
+      apiPermissionTree(),
+      approvalPage({ current: 1, size: 200 }),
+      apiOperationLogsPage({ current: 1, size: 200 }),
+    ])
+    const errors: string[] = []
+    const next: Partial<AdminStore> = {}
+    if (empR.status === 'fulfilled') next.employees = empR.value.records
+    else errors.push(`员工：${errorText(empR.reason)}`)
+    if (roleR.status === 'fulfilled') next.roles = roleR.value.records
+    else errors.push(`角色：${errorText(roleR.reason)}`)
+    if (treeR.status === 'fulfilled') next.permissions = treeR.value
+    else errors.push(`权限树：${errorText(treeR.reason)}`)
+    if (approvalR.status === 'fulfilled') next.approvals = approvalR.value.records
+    else errors.push(`审批：${errorText(approvalR.reason)}`)
+    if (logR.status === 'fulfilled') next.logs = logR.value.records
+    else errors.push(`日志：${errorText(logR.reason)}`)
+    set({ ...next, loading: false, loadError: errors.length ? errors.join('；') : null })
+  },
+
+  loadPermissionTree: async () => {
+    if (!IS_API_MODE) return
     try {
-      const [empPage, rolePage, tree, approvalP, logP] = await Promise.all([
-        apiEmployeesPage({ current: 1, size: 200 }),
-        apiRolesPage({ current: 1, size: 100 }),
-        apiPermissionTree(),
-        approvalPage({ current: 1, size: 200 }),
-        apiOperationLogsPage({ current: 1, size: 200 }),
-      ])
-      set({
-        employees: empPage.records,
-        roles: rolePage.records,
-        permissions: tree,
-        approvals: approvalP.records,
-        logs: logP.records,
-        loading: false,
-      })
+      const tree = await apiPermissionTree()
+      set({ permissions: tree })
     } catch (err) {
-      set({ loading: false, loadError: err instanceof Error ? err.message : '管理台数据加载失败' })
+      set({ loadError: `权限树：${errorText(err)}` })
     }
   },
 
@@ -455,7 +476,7 @@ export const useAdminStore = create<AdminStore>()((set, get) => ({
               approveTime: time,
               approveRemark: remark ?? null,
               approverEmpId: DEMO_OPERATOR,
-              approverEmpName: '王芳',
+              approverEmpName: '示例店长',
             }
           : a,
       ),

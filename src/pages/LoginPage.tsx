@@ -18,7 +18,7 @@ export default function LoginPage() {
 
   const [mode, setMode] = useState<'login' | 'activate'>('login')
   const [submitting, setSubmitting] = useState(false)
-  /** SYS_003（冻结/离职/连错锁定）后的 30 分钟禁用倒计时，单位秒 */
+  /** AUTH_003（冻结/离职/连错锁定）后的 30 分钟禁用倒计时，单位秒 */
   const [lockLeft, setLockLeft] = useState(0)
 
   /* 员工登录 */
@@ -74,8 +74,8 @@ export default function LoginPage() {
         pwd: result.field === 'pwd' ? result.message : undefined,
         form: result.field === 'form' ? result.message : undefined,
       })
-      // SYS_003：冻结/离职/锁定，按契约禁用登录 30 分钟并清空口令
-      if (result.code === 'SYS_003') {
+      // AUTH_003：冻结/离职/锁定，按契约禁用登录 30 分钟并清空口令
+      if (result.code === 'AUTH_003') {
         setLockLeft(30 * 60)
         setPassword('')
       }
@@ -290,7 +290,7 @@ export default function LoginPage() {
               <div className="login-demo">
                 <p>
                   <b>DEMO · 工号 1001 / 密码 123456</b>
-                  值班店长王芳，A 班 07:00–15:00
+                  示例账号：工号 1001 / 口令 123456，登录后显示当前登录人
                 </p>
                 <button type="button" onClick={fillDemo}>
                   填入演示账号 →

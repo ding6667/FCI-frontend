@@ -351,6 +351,7 @@ export function ReceiptModal() {
   const nextSale = useAppStore((s) => s.nextSale)
   const closeModal = useAppStore((s) => s.closeModal)
   const showToast = useAppStore((s) => s.showToast)
+  const employee = useAppStore((s) => s.employee)
 
   if (modal?.type !== 'receipt') return null
   const r = modal.receipt
@@ -371,7 +372,7 @@ export function ReceiptModal() {
             <p>
               望江路店 · 成都市武侯区望江路 12 号
               <br />
-              电话 028-8888 2046 · 收银员 王芳
+              电话 028-8888 2046 · 收银员 {employee.name || '店员'}
             </p>
           </div>
           <div className="receipt-meta">

@@ -210,3 +210,143 @@ export type ModalState =
   | { type: 'memberDetail'; id: string }
   | { type: 'issueCoupon'; id: string }
   | { type: 'memberRegister' }
+
+export type ReceivingStatus = '待验收' | '已入库' | '已拒绝'
+
+export interface Receiving {
+  id: string
+  no: string
+  name: string
+  icon: string
+  supplier: string
+  eta: string
+  ordered: number
+  actual?: number
+  unit: string
+  cert: boolean
+  temp: number
+  status: ReceivingStatus
+  batch: string
+}
+
+export interface ReceivingLog {
+  time: string
+  title: string
+  by: string
+}
+
+export type TransferStatus = '待审批' | '待出库' | '在途' | '已完成'
+
+export interface Transfer {
+  id: string
+  no: string
+  name: string
+  batch: string
+  qty: number
+  unit: string
+  from: string
+  to: string
+  remain: number
+  status: TransferStatus
+  applicant: string
+  time: string
+}
+
+export interface StocktakeRow {
+  inventoryId: string
+  snapshot: number
+  actual: number | null
+  recount: number | null
+}
+
+export interface Stocktake {
+  id: string
+  no: string
+  type: string
+  scope: string
+  total: number
+  done: number
+  diff: number
+  status: '进行中' | '待复盘' | '待审批' | '已结案'
+  applicant: string
+  rows?: StocktakeRow[]
+  reason?: string
+}
+
+export interface AfterSale {
+  id: string
+  no: string
+  order: string
+  member: string
+  level: LevelKey
+  channel: string
+  type: string
+  paid: number
+  ratio: number
+  amount: number
+  status: '待复检' | '待审批' | '已退款' | '已拒绝'
+  hours: number
+  restock: '回库' | '报损'
+  time: string
+  refundTime?: string
+}
+
+export interface Reservation {
+  id: string
+  no: string
+  name: string
+  icon: string
+  member: string
+  phone: string
+  qty: number
+  pickup: string
+  deposit: number
+  total: number
+  code: string
+  status: '待到货' | '待自提' | '已核销'
+  time: string
+  pickupTime?: string
+}
+
+export interface License {
+  id: string
+  name: string
+  no: string
+  holder: string
+  issued: string
+  expiry: string
+  status: '有效' | '临期' | '过期'
+  days: number
+}
+
+export interface Inspection {
+  id: string
+  time: string
+  type: string
+  area: string
+  result: '合格' | '异常'
+  by: string
+  note: string
+}
+
+export interface LossLedger {
+  id: string
+  time: string
+  name: string
+  batch: string
+  qty: number
+  unit: string
+  amount: number
+  reason: string
+  approval: string
+}
+
+export interface ColdRecord {
+  id: string
+  time: string
+  device: string
+  temp: number
+  limit: string
+  result: '正常' | '异常'
+  by: string
+}

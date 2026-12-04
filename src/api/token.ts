@@ -1,7 +1,7 @@
 import type { TokenResponse } from './types'
 
 /**
- * 令牌存储：按 employee-api.md §1.3，门店共用终端禁止写入 localStorage
+ * 令牌存储：门店共用终端禁止写入 localStorage
  * （收银台换班场景），统一使用 sessionStorage，关闭标签页即失效。
  */
 const ACCESS_KEY = 'fci:access_token'
@@ -49,9 +49,9 @@ export function getTokens(): TokenSnapshot {
 }
 
 export function setTokens(token: TokenResponse) {
-  safe.set(ACCESS_KEY, token.access_token)
-  if (token.refresh_token) safe.set(REFRESH_KEY, token.refresh_token)
-  const ttl = Number(token.expires_in ?? 0)
+  safe.set(ACCESS_KEY, token.accessToken)
+  if (token.refreshToken) safe.set(REFRESH_KEY, token.refreshToken)
+  const ttl = Number(token.expiresIn ?? 0)
   // 提前 60 秒视为过期，避免边界时刻失败
   safe.set(EXPIRE_KEY, String(ttl > 60 ? Date.now() + (ttl - 60) * 1000 : 0))
 }

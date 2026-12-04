@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Icon } from '@/components/Icon'
 import { PermAssignModal, RoleDeleteModal, RoleFormModal } from '@/features/admin/modals'
-import { ALL_PERMISSIONS, SCOPE_LABEL } from '@/data/adminMock'
+import { SCOPE_LABEL } from '@/data/adminMock'
+import { flattenPermissionGroups, toPermissionGroups } from '@/lib/permissionTree'
 import { useAdminStore } from '@/store/useAdminStore'
 import { useAppStore } from '@/store/useAppStore'
 
@@ -10,6 +11,15 @@ type RoleModal = { kind: 'form'; roleId?: string } | { kind: 'perm'; roleId: str
 export default function RolesPage() {
   const roles = useAdminStore((s) => s.roles)
   const employees = useAdminStore((s) => s.employees)
+  // 权限点总数取自服务端权限树（api 模式），mock 模式下即为演示树
+  const permissionTree = useAdminStore((s) => s.permissions)
+  const permTotal = flattenPermissionGroups(toPermissionGroups(permissionTree)).length
+  const loading = useAdminStore((s) => s.loading)
+  const loadError = useAdminStore((s) => s.loadError)
+  const loadPermissionTree = useAdminStore((s) => s.loadPermissionTree)
+  useEffect(() => {
+    void loadPermissionTree()
+  }, [loadPermissionTree])
   const can = useAppStore((s) => s.can)
   const [modal, setModal] = useState<RoleModal | null>(null)
   const close = () => setModal(null)
@@ -31,9 +41,9 @@ export default function RolesPage() {
         </div>
         <div className="page-actions">
           <div className="page-date">
-            已覆盖 <b>{covered} / {ALL_PERMISSIONS.length}</b> 个权限点
+            已覆盖 <b>{covered} / {permTotal}</b> 个权限点
           </div>
-          {can('sys:role:add') ? (
+          {can('role:add') ? (
             <button className="btn btn-primary" onClick={() => setModal({ kind: 'form' })}>
               <Icon name="i-plus" />
               新建角色
@@ -67,11 +77,18 @@ export default function RolesPage() {
         <div className="member-stat">
           <span>未被任何角色引用</span>
           <b>
-            {ALL_PERMISSIONS.length - covered}
+            {permTotal - covered}
             <small>项</small>
           </b>
         </div>
       </div>
+
+      {loadError ? (
+        <div className="notice red" style={{ marginBottom: 12 }}>
+          <Icon name="i-warn" />
+          <span>{loadError}</span>
+        </div>
+      ) : null}
 
       <div className="table-wrap">
         <table className="data-table dense" style={{ minWidth: 1000 }}>
@@ -88,6 +105,13 @@ export default function RolesPage() {
             </tr>
           </thead>
           <tbody>
+            {roles.length === 0 ? (
+              <tr>
+                <td colSpan={8} style={{ padding: 28, textAlign: 'center', color: 'var(--muted)' }}>
+                  {loading ? '正在加载角色…' : '暂无角色数据'}
+                </td>
+              </tr>
+            ) : null}
             {roles.map((r) => (
               <tr key={r.id}>
                 <td>
@@ -104,7 +128,7 @@ export default function RolesPage() {
                 </td>
                 <td>
                   <span className="num">{r.permIds.length}</span>
-                  <span className="sub">/ {ALL_PERMISSIONS.length}</span>
+                  <span className="sub">/ {permTotal}</span>
                 </td>
                 <td>
                   <span className={`tag ${r.status === 1 ? 'tag-green' : 'tag-soft'}`}>{r.status === 1 ? '启用' : '停用'}</span>
@@ -114,22 +138,22 @@ export default function RolesPage() {
                 </td>
                 <td>
                   <div className="row-actions">
-                    {can('sys:role:grant') ? (
+                    {can('role:grant') ? (
                       <button className="action-link" onClick={() => setModal({ kind: 'perm', roleId: r.id })}>
                         授权
                       </button>
                     ) : null}
-                    {can('sys:role:edit') ? (
+                    {can('role:edit') ? (
                       <button className="action-link" onClick={() => setModal({ kind: 'form', roleId: r.id })}>
                         编辑
                       </button>
                     ) : null}
-                    {can('sys:role:del') ? (
+                    {can('role:del') ? (
                       <button
                         className="action-link red"
                         onClick={() => setModal({ kind: 'delete', roleId: r.id })}
                         disabled={r.isBuiltin === 1}
-                        title={r.isBuiltin === 1 ? '内置角色不可删除（SYS_009）' : undefined}
+                        title={r.isBuiltin === 1 ? '内置角色不可删除（EMP_004）' : undefined}
                       >
                         删除
                       </button>

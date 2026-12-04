@@ -33,43 +33,53 @@ npm run preview
 | 路由 | 页面 | 主要能力 |
 | --- | --- | --- |
 | `/login` | 员工通道 | 员工登录 / 员工激活双 Tab，门店选择，演示账号填充 |
-| `/app/dashboard` | 工作台 | 今日 KPI（销售额、单量、客单价、损耗率）、每小时销售曲线、晨会三件事、临期批次清单、履约队列 |
+| `/app/dashboard` | 工作台 | 今日 KPI、销售曲线、晨会三件事、临期批次清单、履约队列与常用作业入口 |
 | `/app/pos` | 收银台 | 商品搜索与分类、称重计价、购物车、会员识别、优惠券试算、现金/线上收款、小票 |
-| `/app/expiry` | 临期处置 | 临期批次清单、折价（7 折 / 5 折需审批）、转果切、报损、处置记录 |
 | `/app/orders` | 订单履约 | 待拣货 / 待打包 / 配送中 / 已完成四列看板，拣货、交接出库、确认送达、异常上报 |
-| `/app/inventory` | 库存批次 | 在库 / 锁定 / 可用量 / 安全线 / 渠道可售矩阵、补货申请、批次追溯 |
+| `/app/pickup` | 预订自提 | 预订登记、到货通知、取货码快速核销、定金与尾款核对 |
 | `/app/members` | 会员 | 会员检索、等级与积分、券包、近 30 天消费、发券、注册 |
-| `/app/admin/approvals` | 审批中心 | 待审 / 已通过 / 已驳回分段，按业务类型筛选与单号搜索，通过 / 驳回裁决（驳回必填理由），业务快照与审批时间线 |
-| `/app/admin/employees` | 员工管理 | 档案检索（状态 / 岗位 / 关键字）、入职、编辑、重置密码、冻结解冻、离职停用、调整审批额度、分配角色 |
-| `/app/admin/roles` | 角色授权 | 角色列表、新建 / 编辑 / 删除（内置角色禁删）、勾选权限树授权 |
-| `/app/admin/permissions` | 权限点 | 19 个权限点按业务域只读总览，标注权限码、类型与接口路径 |
+| `/app/aftersales` | 售后退款 | 售后受理、赔付试算、复检处理、小额快赔与退款审批衔接 |
+| `/app/receiving` | 到货验收 | 到货登记、索证与温控核验、毛重/皮重/扣重、净重验收与超量确认 |
+| `/app/inventory` | 库存批次 | 在库 / 锁定 / 可用量 / 安全线 / 渠道可售矩阵、补货申请、批次追溯 |
+| `/app/expiry` | 临期处置 | 临期批次清单、折价（7 折 / 5 折需审批）、转果切、报损、处置记录 |
+| `/app/transfer` | 库存调拨 | 调拨申请、可用量与效期校验、出库、在途与收货确认 |
+| `/app/stocktake` | 库存盘点 | 盘点任务、实盘/复盘录入、差异分级、调整审批衔接 |
+| `/app/ledger` | 证照与台账 | 证照续期、进货查验、检查记录、损耗台账、冷链温控 |
+| `/app/shift` | 交班日结 | 支付汇总、现金实点、长短款分级、挂单与离线补传交接 |
+| `/app/admin/approvals` | 审批中心 | 待审 / 已通过 / 已驳回分段，按业务类型筛选与单号搜索，通过 / 驳回裁决 |
+| `/app/admin/employees` | 员工管理 | 档案检索、入职、编辑、重置密码、冻结解冻、离职停用、审批额度与角色分配 |
+| `/app/admin/roles` | 角色授权 | 角色列表、新建 / 编辑 / 删除、勾选权限树授权 |
+| `/app/admin/permissions` | 权限点 | 权限点按业务域只读总览，标注权限码、类型与接口路径 |
 | `/app/admin/logs` | 操作日志 | 按模块 / 动作筛选，变更前后 JSON 对比，只读不可删 |
 
 侧栏按「一级系统 → 二级页面」两级组织，点一级名称进入该系统的落地页并自动展开，右侧箭头单独控制折叠：
 
 | 一级（侧栏） | 二级页面 | 权限点 |
 | --- | --- | --- |
-| 工作台（`/app/dashboard`） | 收银台、临期处置、订单履约、库存批次 | 临期处置需 `art:price:change`，其余无 |
-| 人员 | 会员、员工 | 员工需 `sys:employee:list` |
-| 审批中心（`/app/admin/approvals`） | 待办审批、角色授权、权限点、操作日志 | 依次需 `sys:approval:list`、`sys:role:list`、`sys:perm:list`、`sys:log:list` |
+| 门店作业（`/app/dashboard`） | 工作台、收银台、订单履约、预订自提 | 无 |
+| 会员与售后（`/app/members`） | 会员、售后退款 | 无 |
+| 采购与库存（`/app/inventory`） | 到货验收、库存批次、临期处置、库存调拨、库存盘点 | 临期处置需 `art:price:change`，其余无 |
+| 门店合规（`/app/ledger`） | 证照与台账 | 无 |
+| 人事管理（`/app/admin/employees`） | 员工管理、班次、排班、考勤、请假、证照、人事档案 | 员工与 HR 权限点按接口返回显隐 |
+| 审批与店务（`/app/admin/approvals`） | 待办审批、交班日结、角色授权、权限点、操作日志 | 审批与后台页面按对应权限点显隐 |
 
-一个子项都没有权限时整组隐藏（如普通收银员看不到审批中心）。工作台总览顶部另有「SUBSYSTEMS」入口条，与侧栏工作台下的四个二级页一一对应，可直接点进。
+一个子项都没有权限时整组隐藏。工作台顶部另有「SUBSYSTEMS」常用入口条，与侧栏「门店作业」下的业务页对应，可直接点进。
 
 ## 目录结构
 
 ```
 src/
-├─ api/            # axios 实例与 SYS 域接口层（auth / approval / sys / token / types）
+├─ api/            # axios 实例与 SYS 域接口层（auth / approval / sys / token / types）+ 扩展门店业务接口占位
 ├─ components/     # Icon、IconSprite、ModalShell（portal 挂 body）、ModalHost、Feedback(Toast/CountUp)
 ├─ data/
 │  ├─ mock.ts      # 作业台演示数据：商品、批次、订单、库存、会员、券、活动
 │  └─ adminMock.ts # 管理台演示数据：员工、角色、权限树、审批单、操作日志
 ├─ features/       # 按业务域拆分的弹窗与局部组件（pos / expiry / orders / inventory / members / shift / admin）
 ├─ hooks/          # useNow 等通用 hooks
-├─ layouts/        # StoreLayout：侧栏两级导航（工作台 / 人员 / 审批中心）+ 顶栏 + 离线横幅
+├─ layouts/        # StoreLayout：侧栏两级业务导航 + 顶栏 + 离线横幅
 ├─ lib/            # catalog（图标/色板）、format（金额/数量）、pricing（会员价、券、合计）、approvalFlow（审批流）
-├─ pages/          # 六大业务页面 + 登录页；pages/admin/ 下为五个管理台页面
-├─ store/          # useAppStore（作业台）+ useAdminStore（管理台），均为 Zustand
+├─ pages/          # 门店作业、会员售后、采购库存、合规、交班与登录页；pages/admin、pages/hr 为后台与人事页
+├─ store/          # useAppStore（作业台）+ useAdminStore（管理台）+ useOperationsStore（扩展门店业务）
 ├─ styles/         # store-pos.css（原型迁移，类名不改）+ admin.css（管理台专用形状）
 └─ types/          # 领域模型类型定义
 ```
@@ -106,6 +116,10 @@ cp .env.example .env
 | 员工、角色、权限树、审计 | `src/api/sys.ts` | #4 ~ #18、#23 |
 | 统一请求层 | `src/api/http.ts` | 令牌注入、`Number(code)===0` 判定、401 单次刷新重放、错误码归一 |
 | 令牌存储 | `src/api/token.ts` | **sessionStorage**（门店共用终端禁止 localStorage，规范 §1.3） |
+
+### 扩展门店业务接口占位
+
+预订自提、售后退款、到货验收、库存调拨、库存盘点、证照台账与交班日结统一通过 `src/api/operations.ts` 的 `OperationsApi` 接口访问，页面只依赖 `useOperationsStore`。当前实现使用 `operationsMock.ts` 演示数据；对应后端接口确定后，替换该文件的实现即可，不需要改页面结构，也不预先猜测服务路径。
 
 ### 关键约定（务必遵守）
 

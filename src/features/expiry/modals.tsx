@@ -128,6 +128,7 @@ export function BatchCutModal({ id }: { id: string }) {
   const batches = useAppStore((s) => s.batches)
   const applyBatchDisposition = useAppStore((s) => s.applyBatchDisposition)
   const closeModal = useAppStore((s) => s.closeModal)
+  const employee = useAppStore((s) => s.employee)
   const [busy, setBusy] = useState(false)
 
   const b = batches.find((x) => x.id === id)
@@ -166,7 +167,7 @@ export function BatchCutModal({ id }: { id: string }) {
           </div>
           <div className="batch-detail">
             <span>执行人</span>
-            <b className="sans">王芳 · 值班店长</b>
+            <b className="sans">{`${employee.name || '店员'} · ${employee.role || '员工'}`}</b>
           </div>
           <div className="batch-detail">
             <span>库存动作</span>

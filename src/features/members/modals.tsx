@@ -200,6 +200,7 @@ export function MemberRegisterModal() {
   const registerMember = useAppStore((s) => s.registerMember)
   const closeModal = useAppStore((s) => s.closeModal)
   const showToast = useAppStore((s) => s.showToast)
+  const employee = useAppStore((s) => s.employee)
 
   const [phone, setPhone] = useState('')
   const [name, setName] = useState('')
@@ -277,7 +278,7 @@ export function MemberRegisterModal() {
           </label>
           <label>
             <span className="field-label">推荐工号</span>
-            <input className="field" value="1001 · 王芳" readOnly />
+            <input className="field" value={`${employee.code || '—'} · ${employee.name || '店员'}`} readOnly />
           </label>
           <label className="full">
             <span className="field-label">短信验证码 *</span>

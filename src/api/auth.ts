@@ -1,52 +1,36 @@
-import axios from 'axios'
-import { ApiError, oauthTokenRequest, request, toApiError } from './http'
-import { clearTokens, setTokens } from './token'
+import { loginRequest, logoutRequest, request, toApiError } from './http'
+import { toId } from './normalize'
+import { clearTokens, getTokens, setTokens } from './token'
 import type { LoginResult } from './types'
 
 /**
- * 认证接口（employee-api.md §1.2、§1.3、#1 / #2 / #3）
+ * 认证接口（frontend-api-adaptation.md §2）
  *
- * 令牌端点返回 OAuth2 标准结构（非 {code,msg,data} 成功体），
- * 失败时返回 pig 的 R 结构，`data` 是 OAuth2 错误码字符串，见 §9.2 D1。
+ * 登录 POST /auth/login、刷新 POST /auth/refresh、登出 POST /auth/logout 均为 JSON；
+ * 返回 ApiResult<LoginVO>，令牌字段为 camelCase（accessToken / refreshToken / expiresIn）。
  */
 
-/** 把令牌端点的失败响应映射成业务错误码（§6） */
-function mapTokenError(error: unknown): ApiError {
-  if (axios.isAxiosError(error)) {
-    const body = error.response?.data as { msg?: string; data?: string } | undefined
-    const reason = typeof body?.data === 'string' ? body.data : ''
-    const msg = typeof body?.msg === 'string' && body.msg ? body.msg : '登录失败，请稍后重试'
-
-    // §9.2 D1：username_not_found 必须与口令错误合并，不得暴露账号是否存在
-    if (reason === 'bad_credentials' || reason === 'username_not_found') {
-      return new ApiError('SYS_001', '账号或口令错误')
-    }
-    // 冻结 / 离职 / 连错锁定：前端需禁用登录按钮并倒计时
-    if (reason === 'user_locked' || reason === 'user_disable') {
-      return new ApiError('SYS_003', msg)
-    }
-    return new ApiError('SYS_001', msg)
+function normalizeLoginResult(r: LoginResult): LoginResult {
+  return {
+    ...r,
+    empId: toId(r.empId),
+    storeId: r.storeId === null || r.storeId === undefined ? null : toId(r.storeId),
+    approvalLimit: Number(r.approvalLimit ?? 0),
+    roles: Array.isArray(r.roles) ? r.roles : [],
+    permissions: Array.isArray(r.permissions) ? r.permissions : [],
   }
-  return toApiError(error)
 }
 
 /**
- * 员工登录：先取令牌，再拉 /auth/me 拿门店、岗位与权限集合。
- * 任一步失败都不保留令牌（§8.4 失败分支）。
+ * 员工登录：先取令牌，再拉 /auth/me 拿门店、岗位与完整权限集合。
+ * 任一步失败都不保留令牌。
  */
 export async function login(username: string, password: string): Promise<LoginResult> {
-  const body = new URLSearchParams({
-    grant_type: 'password',
-    username,
-    password,
-    scope: 'server',
-  })
-
   try {
-    const token = await oauthTokenRequest(body)
-    setTokens(token)
+    const vo = await loginRequest(username, password)
+    setTokens({ accessToken: vo.accessToken, refreshToken: vo.refreshToken, expiresIn: vo.expiresIn })
   } catch (error) {
-    throw mapTokenError(error)
+    throw toApiError(error)
   }
 
   try {
@@ -57,20 +41,23 @@ export async function login(username: string, password: string): Promise<LoginRe
   }
 }
 
-/** 当前登录人：刷新页面后用令牌恢复身份（#2） */
-export function me(): Promise<LoginResult> {
-  return request<LoginResult>({ url: '/auth/me', method: 'GET' })
+/** 当前登录人：刷新页面后用令牌恢复身份（经 /api/employee → /auth/me） */
+export async function me(): Promise<LoginResult> {
+  const result = await request<LoginResult>({ url: '/auth/me', method: 'GET' })
+  return normalizeLoginResult(result)
 }
 
-/** 查询指定员工权限码；空数组表示无权限点，不报错（#3，注意冒号是路径的一部分） */
-export function employeePermissions(empId: string): Promise<string[]> {
-  return request<string[]>({ url: `/employees/${empId}:permissions`, method: 'GET' })
+/** 查询指定员工权限码；空数组表示无权限点，不报错（冒号是路径的一部分） */
+export async function employeePermissions(empId: string): Promise<string[]> {
+  const codes = await request<string[] | null>({ url: `/employees/${empId}:permissions`, method: 'GET' })
+  return Array.isArray(codes) ? codes : []
 }
 
-/** 注销：成功与否都清空本地令牌（§1.3） */
+/** 注销：成功与否都清空本地令牌 */
 export async function logout(): Promise<void> {
+  const { refreshToken } = getTokens()
   try {
-    await request<null>({ url: '/token/logout', method: 'DELETE' })
+    if (refreshToken) await logoutRequest(refreshToken)
   } finally {
     clearTokens()
   }

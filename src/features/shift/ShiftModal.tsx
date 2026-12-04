@@ -6,6 +6,7 @@ export function ShiftModal() {
   const held = useAppStore((s) => s.held)
   const closeModal = useAppStore((s) => s.closeModal)
   const showToast = useAppStore((s) => s.showToast)
+  const employee = useAppStore((s) => s.employee)
   const hasHeld = !!held
 
   return (
@@ -13,7 +14,7 @@ export function ShiftModal() {
       <ModalHead
         kicker="SHIFT CLOSE · A01"
         title="交班日结"
-        sub="A 班 07:00 — 15:00 · 收银员 王芳 · 开班备用金 ¥500.00"
+        sub={`A 班 07:00 — 15:00 · 收银员 ${employee.name || '店员'} · 开班备用金 ¥500.00`}
         onClose={closeModal}
       />
       <div className="modal-body">

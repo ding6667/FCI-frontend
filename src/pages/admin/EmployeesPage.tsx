@@ -105,7 +105,7 @@ export default function EmployeesPage() {
           <div className="page-date">
             在职 <b>{onDuty} 人</b> · 本店编制 {employees.length}
           </div>
-          {can('sys:employee:add') ? (
+          {can('employee:add') ? (
             <button className="btn btn-primary" onClick={() => setModal({ kind: 'form' })}>
               <Icon name="i-plus" />
               员工入职
@@ -265,17 +265,17 @@ export default function EmployeesPage() {
                         <button className="action-link" onClick={() => setModal({ kind: 'detail', empId: e.id })}>
                           详情
                         </button>
-                        {can('sys:employee:edit') ? (
+                        {can('employee:edit') ? (
                           <button className="action-link" onClick={() => setModal({ kind: 'form', empId: e.id })}>
                             编辑
                           </button>
                         ) : null}
-                        {can('sys:employee:grant') ? (
+                        {can('employee:grant') ? (
                           <button className="action-link" onClick={() => setModal({ kind: 'roles', empId: e.id })}>
                             角色
                           </button>
                         ) : null}
-                        {can('sys:quota:update') ? (
+                        {can('employee:quota') ? (
                           <button className="action-link warn" onClick={() => setModal({ kind: 'quota', empId: e.id })}>
                             额度
                           </button>

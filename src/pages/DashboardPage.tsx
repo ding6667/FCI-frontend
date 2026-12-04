@@ -16,6 +16,7 @@ export default function DashboardPage() {
   const inventory = useAppStore((s) => s.inventory)
   const openModal = useAppStore((s) => s.openModal)
   const showToast = useAppStore((s) => s.showToast)
+  const employeeName = useAppStore((s) => s.employee.name)
 
   const pendingExpiry = batches.filter((b) => b.status === '待处置')
   const inFlight = orders.filter((o) => o.status !== '已完成')
@@ -26,6 +27,11 @@ export default function DashboardPage() {
     return avail > 0 && avail < i.safety
   })
 
+  const greet = (() => {
+    const h = now.getHours()
+    if (h >= 5 && h < 12) return '早上好'
+    return h < 18 ? '下午好' : '晚上好'
+  })()
   const expiryList = useMemo(
     () => [...pendingExpiry].sort((a, b) => a.remain - b.remain).slice(0, 4),
     [pendingExpiry],
@@ -42,7 +48,7 @@ export default function DashboardPage() {
           <p className="eyebrow">
             DASHBOARD · {fmtDateCN(now)} · A 班
           </p>
-          <h1 className="page-title">早上好，王芳。</h1>
+          <h1 className="page-title">{`${greet}，${employeeName || '店员'}。`}</h1>
           <p className="page-desc">
             今天有 <b>{pickable.length}</b> 单待拣、<b>{pendingExpiry.length}</b> 个临期批次需要处置；06:00
             到仓的丹东草莓已上架。

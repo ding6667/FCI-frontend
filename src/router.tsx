@@ -24,6 +24,14 @@ const PermissionsPage = lazy(() => import('@/pages/admin/PermissionsPage'))
 const ApprovalsPage = lazy(() => import('@/pages/admin/ApprovalsPage'))
 const LogsPage = lazy(() => import('@/pages/admin/LogsPage'))
 
+/* 二期人事（HR 域）六个页面，按权限点显隐入口，同样懒加载分包 */
+const ShiftsPage = lazy(() => import('@/pages/hr/ShiftsPage'))
+const SchedulesPage = lazy(() => import('@/pages/hr/SchedulesPage'))
+const AttendancePage = lazy(() => import('@/pages/hr/AttendancePage'))
+const LeavesPage = lazy(() => import('@/pages/hr/LeavesPage'))
+const CertificatesPage = lazy(() => import('@/pages/hr/CertificatesPage'))
+const ProfilePage = lazy(() => import('@/pages/hr/ProfilePage'))
+
 function RequireAuth({ children }: { children: ReactNode }) {
   const loggedIn = useAppStore((s) => s.loggedIn)
   if (!loggedIn) return <Navigate to="/login" replace />
@@ -54,6 +62,12 @@ export default function AppRoutes() {
         <Route path="admin/roles" element={<RolesPage />} />
         <Route path="admin/permissions" element={<PermissionsPage />} />
         <Route path="admin/logs" element={<LogsPage />} />
+        <Route path="hr/shifts" element={<ShiftsPage />} />
+        <Route path="hr/schedules" element={<SchedulesPage />} />
+        <Route path="hr/attendance" element={<AttendancePage />} />
+        <Route path="hr/leaves" element={<LeavesPage />} />
+        <Route path="hr/certificates" element={<CertificatesPage />} />
+        <Route path="hr/profile" element={<ProfilePage />} />
       </Route>
       <Route path="*" element={<Navigate to="/app/dashboard" replace />} />
     </Routes>

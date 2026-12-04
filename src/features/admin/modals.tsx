@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Icon } from '@/components/Icon'
 import { ModalFoot, ModalHead, ModalShell } from '@/components/ModalShell'
-import type { DataScope, EmployeeStatus, EmployeeVO, PermissionVO } from '@/api/types'
-import { ALL_PERMISSIONS, ACTION_LABEL, APPROVE_LABEL, BIZ_LABEL, PERMISSION_TREE, SCOPE_LABEL, STATUS_LABEL } from '@/data/adminMock'
+import type { DataScope, EmployeeStatus, EmployeeVO } from '@/api/types'
+import { ACTION_LABEL, APPROVE_LABEL, BIZ_LABEL, SCOPE_LABEL, STATUS_LABEL } from '@/data/adminMock'
 import { money } from '@/lib/format'
+import { flattenPermissionGroups, toPermissionGroups } from '@/lib/permissionTree'
 import { useAdminStore } from '@/store/useAdminStore'
 import { useAppStore } from '@/store/useAppStore'
 
@@ -101,7 +102,7 @@ export function EmployeeFormModal({ empId, onClose }: { empId?: string; onClose:
             </div>
             <div>
               <label className="field-label">姓名 *</label>
-              <input className="field" value={form.empName} onChange={(e) => set('empName', e.target.value)} placeholder="王芳" />
+              <input className="field" value={form.empName} onChange={(e) => set('empName', e.target.value)} placeholder="请输入员工姓名" />
               <span className="field-err">{err.empName}</span>
             </div>
             <div>
@@ -274,22 +275,22 @@ export function EmployeeDetailModal({
         ) : null}
       </div>
       <ModalFoot note={`empId ${emp.id}`}>
-        {can('sys:employee:reset') ? (
+        {can('employee:reset') ? (
           <button className="btn btn-ghost" onClick={() => onAction('reset')}>
             重置密码
           </button>
         ) : null}
-        {emp.status === 1 && can('sys:employee:edit') ? (
+        {emp.status === 1 && can('employee:edit') ? (
           <button className="btn btn-ghost" onClick={() => onAction('freeze')}>
             冻结账号
           </button>
         ) : null}
-        {emp.status === 2 && can('sys:employee:edit') ? (
+        {emp.status === 2 && can('employee:edit') ? (
           <button className="btn btn-ghost" onClick={() => onAction('unfreeze')}>
             解除冻结
           </button>
         ) : null}
-        {emp.status !== 0 && can('sys:employee:leave') ? (
+        {emp.status !== 0 && can('employee:leave') ? (
           <button className="btn btn-danger" onClick={() => onAction('leave')}>
             离职停用
           </button>
@@ -682,6 +683,10 @@ export function RoleFormModal({ roleId, onClose }: { roleId?: string; onClose: (
 export function PermAssignModal({ roleId, onClose }: { roleId: string; onClose: () => void }) {
   const role = useAdminStore((s) => s.roles.find((r) => r.id === roleId))
   const assignPermissions = useAdminStore((s) => s.assignPermissions)
+  // 授权树以服务端权限树为准，避免 api 模式下勾选的 permId 与后端不一致
+  const permissionTree = useAdminStore((s) => s.permissions)
+  const groups = toPermissionGroups(permissionTree)
+  const allPermissions = flattenPermissionGroups(groups)
   const showToast = useAppStore((s) => s.showToast)
   const [ids, setIds] = useState<string[]>(role?.permIds ?? [])
   const [saving, setSaving] = useState(false)
@@ -692,10 +697,13 @@ export function PermAssignModal({ roleId, onClose }: { roleId: string; onClose: 
     setIds((prev) => (on ? Array.from(new Set([...prev, ...list])) : prev.filter((x) => !list.includes(x))))
 
   const submit = async () => {
+    // 只提交叶子权限点：分组节点（permType=1）不是可授权项，不能写入 t_role_permission
+    const selectable = new Set(allPermissions.map((p) => p.id))
+    const nextIds = ids.filter((id) => selectable.has(id))
     setSaving(true)
     try {
-      await assignPermissions(roleId, ids)
-      showToast(`已更新「${role.roleName}」的权限，共 ${ids.length} 个权限点`)
+      await assignPermissions(roleId, nextIds)
+      showToast(`已更新「${role.roleName}」的权限，共 ${nextIds.length} 个权限点`)
       onClose()
     } catch (e) {
       showToast(e instanceof Error ? e.message : '授权失败', true)
@@ -704,21 +712,27 @@ export function PermAssignModal({ roleId, onClose }: { roleId: string; onClose: 
     }
   }
 
-  const selectedNames = ALL_PERMISSIONS.filter((p) => ids.includes(p.id)).map((p) => p.permName)
+  const selectedNames = allPermissions.filter((p) => ids.includes(p.id)).map((p) => p.permName)
 
   return (
     <ModalShell onClose={onClose} width="min(720px,100%)">
       <ModalHead
         kicker="ROLE · PERMISSIONS"
         title={`授权 · ${role.roleName}`}
-        sub={`${role.roleCode} · ${SCOPE_LABEL[role.dataScope]} · 已选 ${ids.length} / ${ALL_PERMISSIONS.length}`}
+        sub={`${role.roleCode} · ${SCOPE_LABEL[role.dataScope]} · 已选 ${ids.length} / ${allPermissions.length}`}
         onClose={onClose}
       />
       <div className="modal-body">
         <div className="perm-tree">
-          {PERMISSION_TREE.map((g: PermissionVO) => {
+          {groups.length === 0 ? (
+            <div className="notice amber">
+              <Icon name="i-warn" />
+              <span>未获取到权限树，暂时无法授权；请检查后端 /permissions/tree 是否返回业务域分组。</span>
+            </div>
+          ) : null}
+          {groups.map((g) => {
             const gids = g.children.map((c) => c.id)
-            const allOn = gids.every((id) => ids.includes(id))
+            const allOn = gids.length > 0 && gids.every((id) => ids.includes(id))
             const someOn = !allOn && gids.some((id) => ids.includes(id))
             return (
               <div className="perm-group" key={g.id}>
@@ -821,8 +835,8 @@ export function RoleDeleteModal({ roleId, onClose }: { roleId: string; onClose: 
         <button className="btn btn-ghost" onClick={onClose}>
           取消
         </button>
-        <button className="btn btn-danger" onClick={submit} disabled={saving}>
-          {saving ? '删除中…' : '确认删除'}
+        <button className="btn btn-danger" onClick={submit} disabled={saving || used.length > 0}>
+          {used.length > 0 ? '需先换绑员工' : saving ? '删除中…' : '确认删除'}
         </button>
       </ModalFoot>
     </ModalShell>

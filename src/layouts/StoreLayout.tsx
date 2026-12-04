@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Icon } from '@/components/Icon'
 import ModalHost from '@/components/ModalHost'
@@ -44,7 +44,20 @@ const NAV_GROUPS: NavGroup[] = [
     icon: 'i-members',
     children: [
       { path: '/app/members', label: '会员', icon: 'i-members' },
-      { path: '/app/admin/employees', label: '员工', icon: 'i-user', perm: 'sys:employee:list' },
+      { path: '/app/admin/employees', label: '员工', icon: 'i-user', perm: 'employee:list' },
+    ],
+  },
+  {
+    id: 'hr',
+    label: '人事管理',
+    icon: 'i-user',
+    children: [
+      { path: '/app/hr/shifts', label: '班次管理', icon: 'i-clock', perm: 'hr:shift' },
+      { path: '/app/hr/schedules', label: '排班管理', icon: 'i-shift', perm: 'hr:schedule' },
+      { path: '/app/hr/attendance', label: '考勤管理', icon: 'i-check', perm: 'hr:attendance' },
+      { path: '/app/hr/leaves', label: '请假管理', icon: 'i-receipt', perm: 'hr:leave' },
+      { path: '/app/hr/certificates', label: '证照管理', icon: 'i-shield', perm: 'hr:cert' },
+      { path: '/app/hr/profile', label: '人事档案', icon: 'i-user', perm: 'employee:edit' },
     ],
   },
   {
@@ -53,10 +66,10 @@ const NAV_GROUPS: NavGroup[] = [
     icon: 'i-shield',
     path: '/app/admin/approvals',
     children: [
-      { path: '/app/admin/approvals', label: '待办审批', icon: 'i-shield', perm: 'sys:approval:list' },
-      { path: '/app/admin/roles', label: '角色授权', icon: 'i-tag', perm: 'sys:role:list' },
-      { path: '/app/admin/permissions', label: '权限点', icon: 'i-box', perm: 'sys:perm:list' },
-      { path: '/app/admin/logs', label: '操作日志', icon: 'i-receipt', perm: 'sys:log:list' },
+      { path: '/app/admin/approvals', label: '待办审批', icon: 'i-shield', perm: 'approval:list' },
+      { path: '/app/admin/roles', label: '角色授权', icon: 'i-tag', perm: 'role:list' },
+      { path: '/app/admin/permissions', label: '权限点', icon: 'i-box', perm: 'perm:list' },
+      { path: '/app/admin/logs', label: '操作日志', icon: 'i-receipt', perm: 'audit:read' },
     ],
   },
 ]
@@ -73,6 +86,12 @@ export const PAGE_TITLE: Record<string, string> = {
   '/app/admin/roles': '角色授权',
   '/app/admin/permissions': '权限点',
   '/app/admin/logs': '操作日志',
+  '/app/hr/shifts': '班次管理',
+  '/app/hr/schedules': '排班管理',
+  '/app/hr/attendance': '考勤管理',
+  '/app/hr/leaves': '请假管理',
+  '/app/hr/certificates': '证照管理',
+  '/app/hr/profile': '人事档案',
 }
 
 /** 当前路由落在哪个一级系统下，用于面包屑与默认展开 */
@@ -105,6 +124,17 @@ export default function StoreLayout() {
   const openModal = useAppStore((s) => s.openModal)
   const can = useAppStore((s) => s.can)
   const approvals = useAdminStore((s) => s.approvals)
+  const refreshAdmin = useAdminStore((s) => s.refresh)
+
+  // 首次进入管理区（员工/角色/权限/审批/日志/人事）时加载服务端真实数据。
+  // 组件未挂载到管理区前不请求，避免无权限岗位被 403 干扰作业台。
+  const adminLoaded = useRef(false)
+  useEffect(() => {
+    const inAdminArea = pathname.startsWith('/app/admin') || pathname.startsWith('/app/hr')
+    if (!inAdminArea || adminLoaded.current) return
+    adminLoaded.current = true
+    void refreshAdmin()
+  }, [pathname, refreshAdmin])
 
   const pendingExpiry = batches.filter((b) => b.status === '待处置').length
   const pendingOrders = orders.filter((o) => o.status === '待拣货' || o.status === '待打包').length

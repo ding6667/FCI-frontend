@@ -20,6 +20,7 @@ const BIZ_TYPES = ['PRICE', 'WASTE', 'REFUND', 'RETURN', 'WEIGHT', 'TRANSFER', '
 export default function ApprovalsPage() {
   const approvals = useAdminStore((s) => s.approvals)
   const can = useAppStore((s) => s.can)
+  const me = useAppStore((s) => s.employee.id)
   const [seg, setSeg] = useState<Seg>('pending')
   const [bizType, setBizType] = useState('全部')
   const [keyword, setKeyword] = useState('')
@@ -43,6 +44,9 @@ export default function ApprovalsPage() {
     .sort((a, b) => (a.createTime < b.createTime ? 1 : -1))
 
   const pending = approvals.filter((a) => a.approveResult === 0)
+  /** 后端只允许指定审批人裁决（APR_002），非本人待办不展示「通过/驳回」 */
+  const canDecide = (a: (typeof approvals)[number]) =>
+    a.approveResult === 0 && can('approval:decide') && (a.approverEmpId ?? me) === me
   const pendingAmount = pending.reduce((sum, a) => sum + a.applyAmount, 0)
   const passed = approvals.filter((a) => a.approveResult === 1).length
   const rejected = approvals.filter((a) => a.approveResult === 2).length
@@ -195,7 +199,7 @@ export default function ApprovalsPage() {
                       <button className="action-link" onClick={() => setDetail(a.approvalNo)}>
                         详情
                       </button>
-                      {a.approveResult === 0 && can('sys:approval:decide') ? (
+                      {canDecide(a) ? (
                         <>
                           <button className="action-link" onClick={() => setDecide({ no: a.approvalNo, initial: 'PASS' })}>
                             通过
@@ -204,6 +208,10 @@ export default function ApprovalsPage() {
                             驳回
                           </button>
                         </>
+                      ) : a.approveResult === 0 ? (
+                        <span className="sub" style={{ marginTop: 0 }}>
+                          待 {a.approverEmpName ?? '指定审批人'} 处理
+                        </span>
                       ) : null}
                     </div>
                   </td>

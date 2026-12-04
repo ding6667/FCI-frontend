@@ -13,9 +13,13 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
-    // 代理 pig-boot（server.servlet.context-path=/admin），避免联调期跨域
+    // 代理 fci-gateway（9999）：/api/employee/** 转发员工域，/auth/** 转发认证服务
     proxy: {
-      '/admin': {
+      '/api': {
+        target: 'http://localhost:9999',
+        changeOrigin: true,
+      },
+      '/auth': {
         target: 'http://localhost:9999',
         changeOrigin: true,
       },
