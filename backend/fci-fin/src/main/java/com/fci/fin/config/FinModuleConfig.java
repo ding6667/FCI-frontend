@@ -1,0 +1,85 @@
+package com.fci.fin.config;
+
+import com.baomidou.mybatisplus.annotation.DbType;
+import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
+import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
+import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
+import com.fci.fin.security.HeaderAuthenticationFilter;
+import lombok.RequiredArgsConstructor;
+import org.apache.ibatis.reflection.MetaObject;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
+import java.time.LocalDateTime;
+
+/**
+ * FIN 域装配：无状态安全链、MyBatis-Plus 分页与审计字段填充。
+ *
+ * @author fci-fin
+ */
+@Configuration
+@EnableMethodSecurity
+@RequiredArgsConstructor
+public class FinModuleConfig {
+
+	private final HeaderAuthenticationFilter headerAuthenticationFilter;
+
+	@Bean
+	public SecurityFilterChain finSecurityFilterChain(HttpSecurity http) throws Exception {
+		http.csrf(AbstractHttpConfigurer::disable)
+			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+			.authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll())
+			.addFilterBefore(headerAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+		return http.build();
+	}
+
+	/**
+	 * 单库分页插件；FIN 只读写 fci_fin。
+	 */
+	@Bean
+	public MybatisPlusInterceptor mybatisPlusInterceptor() {
+		MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
+		interceptor.addInnerInterceptor(new PaginationInnerInterceptor(DbType.MYSQL));
+		return interceptor;
+	}
+
+	@Bean
+	public MetaObjectHandler finMetaObjectHandler() {
+		return new FinMetaObjectHandler();
+	}
+
+	/**
+	 * 只填 createTime / updateTime 与逻辑删除默认值，实体缺字段时自动跳过。
+	 */
+	static class FinMetaObjectHandler implements MetaObjectHandler {
+
+		@Override
+		public void insertFill(MetaObject metaObject) {
+			LocalDateTime now = LocalDateTime.now();
+			setIfPresent(metaObject, "createTime", now);
+			setIfPresent(metaObject, "updateTime", now);
+			if (metaObject.hasSetter("isDeleted") && metaObject.getValue("isDeleted") == null) {
+				metaObject.setValue("isDeleted", 0);
+			}
+		}
+
+		@Override
+		public void updateFill(MetaObject metaObject) {
+			setIfPresent(metaObject, "updateTime", LocalDateTime.now());
+		}
+
+		private static void setIfPresent(MetaObject metaObject, String fieldName, LocalDateTime value) {
+			if (metaObject.hasSetter(fieldName)) {
+				metaObject.setValue(fieldName, value);
+			}
+		}
+
+	}
+
+}

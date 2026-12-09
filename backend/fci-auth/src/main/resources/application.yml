@@ -1,0 +1,37 @@
+server:
+  port: 9000
+
+spring:
+  application:
+    name: fci-auth
+  cloud:
+    nacos:
+      server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+      discovery:
+        namespace: ${NACOS_NAMESPACE:fci-dev}
+        group: ${NACOS_GROUP:DEFAULT_GROUP}
+  config:
+    import: optional:nacos:${spring.application.name}.yaml
+  data:
+    redis:
+      host: ${REDIS_HOST:${REDIS_ADDR:127.0.0.1}}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:123456}
+
+fci:
+  jwt:
+    issuer: fci
+    access-ttl: PT30M
+    refresh-ttl: P7D
+  security:
+    keystore-path: ${FCI_KEY_DIR:./keys}
+  inner:
+    secret: ${FCI_INNER_SECRET:fci-inner-secret-please-change}
+  employee:
+    base-url: ${EMPLOYEE_URL:http://localhost:9100}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
