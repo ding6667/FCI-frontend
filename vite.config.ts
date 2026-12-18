@@ -1,10 +1,10 @@
-import react from '@vitejs/plugin-react'
+import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [vue()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -33,8 +33,8 @@ export default defineConfig({
       output: {
         codeSplitting: {
           groups: [
-            { name: 'antd', test: /node_modules[\\/](antd|@ant-design|rc-)/ },
-            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|react-router|@remix-run)/ },
+            { name: 'antd-vue', test: /node_modules[\\/](ant-design-vue|@ant-design|@ant-design-vue)/ },
+            { name: 'vue', test: /node_modules[\\/](vue|vue-router|pinia|@vue)/ },
           ],
         },
       },

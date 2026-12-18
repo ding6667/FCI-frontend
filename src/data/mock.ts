@@ -37,60 +37,60 @@ export const POS_COUPONS: PosCoupon[] = [
 ]
 
 export const BATCHES: Batch[] = [
-  { id: 'b1', batch: 'B20261028-09', name: '每日果切拼盘', icon: 'cut', remain: 2, stock: 6, unit: '盒', price: 24.1, cost: 12.2, suggest: '7 折', status: '待处置' },
-  { id: 'b2', batch: 'B20261030-07', name: '阳光玫瑰', icon: 'grape', remain: 1, stock: 12, unit: '盒', price: 25.9, cost: 14.5, suggest: '5 折需审批', status: '待处置' },
-  { id: 'b3', batch: 'B20261029-11', name: '云南蓝莓', icon: 'blueberry', remain: 3, stock: 15, unit: '盒', price: 15.9, cost: 8.6, suggest: '转果切', status: '待处置' },
-  { id: 'b4', batch: 'B20261031-04', name: '海南小台芒', icon: 'mango', remain: 2, stock: 20, unit: '盒', price: 12.9, cost: 6.1, suggest: '7 折', status: '待处置' },
-  { id: 'b5', batch: 'B20261101-05', name: '麒麟西瓜', icon: 'watermelon', remain: 3, stock: 28, unit: '份', price: 3.9, cost: 1.8, suggest: '转果切', status: '待处置' },
-  { id: 'b6', batch: 'B20261028-03', name: '丹东草莓', icon: 'strawberry', remain: 2, stock: 8, unit: '盒', price: 19.9, cost: 9.8, suggest: '7 折', status: '待处置' },
+  { id: 'b1', batchId: '1', skuId: '9', batch: 'B20261028-09', name: '每日果切拼盘', icon: 'cut', remain: 2, stock: 6, unit: '盒', price: 24.1, cost: 12.2, suggest: '7 折', status: '待处置' },
+  { id: 'b2', batchId: '2', skuId: '6', batch: 'B20261030-07', name: '阳光玫瑰', icon: 'grape', remain: 1, stock: 12, unit: '盒', price: 25.9, cost: 14.5, suggest: '5 折需审批', status: '待处置' },
+  { id: 'b3', batchId: '3', skuId: '8', batch: 'B20261029-11', name: '云南蓝莓', icon: 'blueberry', remain: 3, stock: 15, unit: '盒', price: 15.9, cost: 8.6, suggest: '转果切', status: '待处置' },
+  { id: 'b4', batchId: '4', skuId: '4', batch: 'B20261031-04', name: '海南小台芒', icon: 'mango', remain: 2, stock: 20, unit: '盒', price: 12.9, cost: 6.1, suggest: '7 折', status: '待处置' },
+  { id: 'b5', batchId: '5', skuId: '7', batch: 'B20261101-05', name: '麒麟西瓜', icon: 'watermelon', remain: 3, stock: 28, unit: '份', price: 3.9, cost: 1.8, suggest: '转果切', status: '待处置' },
+  { id: 'b6', batchId: '6', skuId: '2', batch: 'B20261028-03', name: '丹东草莓', icon: 'strawberry', remain: 2, stock: 8, unit: '盒', price: 19.9, cost: 9.8, suggest: '7 折', status: '待处置' },
 ]
 
 export const ORDERS: Order[] = [
   {
-    no: 'O20261103-0186', channel: '小程序', status: '待拣货', customer: '苏小满', memberLevel: '金卡', time: '09:42', promise: '10:25', amount: 64.62, fulfillment: '即时配送',
+    orderId: '1', storeId: '1', memberId: '1', no: 'O20261103-0186', channel: '小程序', status: '待拣货', customer: '苏小满', memberLevel: '金卡', time: '09:42', promise: '10:25', amount: 64.62, fulfillment: '即时配送',
     items: [
-      { name: '丹东草莓', icon: 'strawberry', qty: 2, batch: 'B20261102-01', loc: 'A-03', loose: false },
-      { name: '红富士苹果', icon: 'apple', qty: 1, batch: 'B20261101-02', loc: 'B-01', loose: true, est: 1.2, weight: 1.24 },
+      { skuId: '2', batchId: '1', name: '丹东草莓', icon: 'strawberry', qty: 2, batch: 'B20261102-01', loc: 'A-03', loose: false },
+      { skuId: '1', batchId: '2', name: '红富士苹果', icon: 'apple', qty: 1, batch: 'B20261101-02', loc: 'B-01', loose: true, est: 1.2, weight: 1.24 },
     ],
   },
   {
-    no: 'O20261103-0185', channel: '美团', status: '待拣货', customer: '李文博', memberLevel: '银卡', time: '09:38', promise: '10:15', amount: 43.7, fulfillment: '即时配送',
+    orderId: '2', storeId: '1', memberId: '3', no: 'O20261103-0185', channel: '美团', status: '待拣货', customer: '李文博', memberLevel: '银卡', time: '09:38', promise: '10:15', amount: 43.7, fulfillment: '即时配送',
     items: [
-      { name: '海南小台芒', icon: 'mango', qty: 2, batch: 'B20261101-04', loc: 'A-05', loose: false },
-      { name: '赣南脐橙', icon: 'orange', qty: 1, batch: 'B20261030-02', loc: 'B-02', loose: true, est: 1.0, weight: 1.08 },
+      { skuId: '4', batchId: '4', name: '海南小台芒', icon: 'mango', qty: 2, batch: 'B20261101-04', loc: 'A-05', loose: false },
+      { skuId: '5', batchId: '5', name: '赣南脐橙', icon: 'orange', qty: 1, batch: 'B20261030-02', loc: 'B-02', loose: true, est: 1.0, weight: 1.08 },
     ],
   },
   {
-    no: 'O20261103-0184', channel: '饿了么', status: '待拣货', customer: '陈建国', memberLevel: '银卡', time: '09:36', promise: '10:40', amount: 74.7, fulfillment: '即时配送',
+    orderId: '3', storeId: '1', memberId: '6', no: 'O20261103-0184', channel: '饿了么', status: '待拣货', customer: '陈建国', memberLevel: '银卡', time: '09:36', promise: '10:40', amount: 74.7, fulfillment: '即时配送',
     items: [
-      { name: '智利车厘子', icon: 'cherry', qty: 1, batch: 'B20261031-01', loc: 'A-01', loose: false },
-      { name: '云南蓝莓', icon: 'blueberry', qty: 2, batch: 'B20261029-11', loc: 'A-02', loose: false },
+      { skuId: '3', batchId: '3', name: '智利车厘子', icon: 'cherry', qty: 1, batch: 'B20261031-01', loc: 'A-01', loose: false },
+      { skuId: '8', batchId: '6', name: '云南蓝莓', icon: 'blueberry', qty: 2, batch: 'B20261029-11', loc: 'A-02', loose: false },
     ],
   },
   {
-    no: 'O20261103-0181', channel: '小程序', status: '待打包', customer: '何雨桐', memberLevel: '金卡', time: '09:21', promise: '10:30', amount: 128.0, fulfillment: '到店自提',
-    items: [{ name: '果链鲜果礼盒', icon: 'gift', qty: 1, batch: 'B20261102-08', loc: 'C-01', loose: false }],
+    orderId: '4', storeId: '1', memberId: '5', no: 'O20261103-0181', channel: '小程序', status: '待打包', customer: '何雨桐', memberLevel: '金卡', time: '09:21', promise: '10:30', amount: 128.0, fulfillment: '到店自提',
+    items: [{ skuId: '12', batchId: '1', name: '果链鲜果礼盒', icon: 'gift', qty: 1, batch: 'B20261102-08', loc: 'C-01', loose: false }],
   },
   {
-    no: 'O20261103-0176', channel: '饿了么', status: '配送中', customer: '周岚', memberLevel: '普通', time: '09:05', promise: '10:05', amount: 28.9, fulfillment: '即时配送',
-    items: [{ name: '阳光玫瑰', icon: 'grape', qty: 1, batch: 'B20261030-07', loc: 'A-04', loose: false }],
+    orderId: '5', storeId: '1', memberId: '4', no: 'O20261103-0176', channel: '饿了么', status: '配送中', customer: '周岚', memberLevel: '普通', time: '09:05', promise: '10:05', amount: 28.9, fulfillment: '即时配送',
+    items: [{ skuId: '6', batchId: '2', name: '阳光玫瑰', icon: 'grape', qty: 1, batch: 'B20261030-07', loc: 'A-04', loose: false }],
   },
   {
-    no: 'O20261103-0170', channel: '小程序', status: '已完成', customer: '陈望', memberLevel: '铂金', time: '08:48', promise: '09:30', amount: 77.0, fulfillment: '即时配送',
+    orderId: '6', storeId: '1', memberId: '2', no: 'O20261103-0170', channel: '小程序', status: '已完成', customer: '陈望', memberLevel: '铂金', time: '08:48', promise: '09:30', amount: 77.0, fulfillment: '即时配送',
     items: [
-      { name: '金枕榴莲肉', icon: 'durian', qty: 1, batch: 'B20261101-09', loc: 'C-02', loose: false },
-      { name: '每日果切拼盘', icon: 'cut', qty: 1, batch: 'B20261028-09', loc: 'C-03', loose: false },
+      { skuId: '10', batchId: '7', name: '金枕榴莲肉', icon: 'durian', qty: 1, batch: 'B20261101-09', loc: 'C-02', loose: false },
+      { skuId: '9', batchId: '1', name: '每日果切拼盘', icon: 'cut', qty: 1, batch: 'B20261028-09', loc: 'C-03', loose: false },
     ],
   },
 ]
 
 export const INVENTORY: InventoryRow[] = [
-  { id: 'i1', name: '丹东草莓', batch: 'B20261028-03', icon: 'strawberry', onHand: 8, locked: 2, safety: 10, unit: '盒', status: '临期', channel: { mp: 4, mt: 2, ele: 0 }, sync: '待同步', transit: 0 },
-  { id: 'i2', name: '智利车厘子', batch: 'B20261031-01', icon: 'cherry', onHand: 26, locked: 4, safety: 15, unit: '盒', status: '正常', channel: { mp: 12, mt: 6, ele: 4 }, sync: '已同步', transit: 0 },
-  { id: 'i3', name: '红富士苹果', batch: 'B20261101-02', icon: 'apple', onHand: 42.6, locked: 3.2, safety: 30, unit: 'kg', status: '正常', channel: { mp: 12, mt: 8, ele: 6 }, sync: '已同步', transit: 0 },
-  { id: 'i4', name: '阳光玫瑰', batch: 'B20261030-07', icon: 'grape', onHand: 12, locked: 3, safety: 10, unit: '盒', status: '临期', channel: { mp: 6, mt: 3, ele: 2 }, sync: '已同步', transit: 0 },
-  { id: 'i5', name: '云南蓝莓', batch: 'B20261029-11', icon: 'blueberry', onHand: 15, locked: 0, safety: 8, unit: '盒', status: '临期', channel: { mp: 8, mt: 4, ele: 3 }, sync: '待同步', transit: 0 },
-  { id: 'i6', name: '麒麟西瓜', batch: 'B20261101-05', icon: 'watermelon', onHand: 30, locked: 5, safety: 20, unit: '份', status: '正常', channel: { mp: 12, mt: 6, ele: 5 }, sync: '已同步', transit: 0 },
-  { id: 'i7', name: '金枕榴莲肉', batch: 'B20261101-09', icon: 'durian', onHand: 0, locked: 0, safety: 6, unit: '盒', status: '缺货', channel: { mp: 0, mt: 0, ele: 0 }, sync: '已同步', transit: 6 },
-  { id: 'i8', name: '秋月梨', batch: 'B20261031-03', icon: 'pear', onHand: 18.4, locked: 1.2, safety: 15, unit: 'kg', status: '正常', channel: { mp: 8, mt: 4, ele: 3 }, sync: '已同步', transit: 0 },
+  { id: 'i1', skuId: '2', storeId: '1', batchId: '6', name: '丹东草莓', batch: 'B20261028-03', icon: 'strawberry', onHand: 8, locked: 2, safety: 10, unit: '盒', status: '临期', channel: { mp: 4, mt: 2, ele: 0 }, sync: '待同步', transit: 0 },
+  { id: 'i2', skuId: '3', storeId: '1', batchId: '7', name: '智利车厘子', batch: 'B20261031-01', icon: 'cherry', onHand: 26, locked: 4, safety: 15, unit: '盒', status: '正常', channel: { mp: 12, mt: 6, ele: 4 }, sync: '已同步', transit: 0 },
+  { id: 'i3', skuId: '1', storeId: '1', batchId: '8', name: '红富士苹果', batch: 'B20261101-02', icon: 'apple', onHand: 42.6, locked: 3.2, safety: 30, unit: 'kg', status: '正常', channel: { mp: 12, mt: 8, ele: 6 }, sync: '已同步', transit: 0 },
+  { id: 'i4', skuId: '6', storeId: '1', batchId: '2', name: '阳光玫瑰', batch: 'B20261030-07', icon: 'grape', onHand: 12, locked: 3, safety: 10, unit: '盒', status: '临期', channel: { mp: 6, mt: 3, ele: 2 }, sync: '已同步', transit: 0 },
+  { id: 'i5', skuId: '8', storeId: '1', batchId: '3', name: '云南蓝莓', batch: 'B20261029-11', icon: 'blueberry', onHand: 15, locked: 0, safety: 8, unit: '盒', status: '临期', channel: { mp: 8, mt: 4, ele: 3 }, sync: '待同步', transit: 0 },
+  { id: 'i6', skuId: '7', storeId: '1', batchId: '5', name: '麒麟西瓜', batch: 'B20261101-05', icon: 'watermelon', onHand: 30, locked: 5, safety: 20, unit: '份', status: '正常', channel: { mp: 12, mt: 6, ele: 5 }, sync: '已同步', transit: 0 },
+  { id: 'i7', skuId: '10', storeId: '1', batchId: '9', name: '金枕榴莲肉', batch: 'B20261101-09', icon: 'durian', onHand: 0, locked: 0, safety: 6, unit: '盒', status: '缺货', channel: { mp: 0, mt: 0, ele: 0 }, sync: '已同步', transit: 6 },
+  { id: 'i8', skuId: '11', storeId: '1', batchId: '10', name: '秋月梨', batch: 'B20261031-03', icon: 'pear', onHand: 18.4, locked: 1.2, safety: 15, unit: 'kg', status: '正常', channel: { mp: 8, mt: 4, ele: 3 }, sync: '已同步', transit: 0 },
 ]

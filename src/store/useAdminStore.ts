@@ -9,7 +9,8 @@
  * - mock：直接改内存数组，并补一条操作日志，方便断网演示完整闭环；
  * - api：调用 src/api/sys.ts、src/api/approval.ts，成功后重新拉取列表，保证以服务端为准。
  */
-import { create } from 'zustand'
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
 import { IS_API_MODE } from '@/api/env'
 import { approvalPage, decideApproval } from '@/api/approval'
 import {
@@ -67,41 +68,6 @@ interface LogInput {
   after?: Record<string, unknown> | null
 }
 
-interface AdminStore {
-  employees: EmployeeVO[]
-  roles: RoleVO[]
-  permissions: PermissionVO[]
-  approvals: ApprovalVO[]
-  logs: OperationLogVO[]
-  loading: boolean
-  /** 最近一次加载失败的原因，页面据此提示「后端未启动」 */
-  loadError: string | null
-
-  refresh: () => Promise<void>
-  /** 仅拉取权限树：权限页与角色授权树在 api 模式下按需加载，mock 模式沿用演示树 */
-  loadPermissionTree: () => Promise<void>
-
-  /* 员工 #4 ~ #12 */
-  /** 详情 #5：仅 API 模式真正请求，mock 模式直接读内存；失败时回退列表里的快照 */
-  loadEmployee: (empId: string) => Promise<EmployeeVO | null>
-  saveEmployee: (cmd: EmployeeSaveCmd, empId?: string) => Promise<void>
-  resetPassword: (empId: string, newPassword: string) => Promise<void>
-  updateStatus: (empId: string, status: Extract<EmployeeStatus, 1 | 2>) => Promise<void>
-  disableOnLeave: (empId: string, leaveDate?: string) => Promise<void>
-  updateQuota: (empId: string, limit: number) => Promise<void>
-  assignRoles: (empId: string, roleIds: string[]) => Promise<void>
-
-  /* 角色 #13 ~ #17、权限树 #18 */
-  saveRole: (cmd: RoleSaveCmd, roleId?: string) => Promise<string>
-  removeRole: (roleId: string) => Promise<void>
-  assignPermissions: (roleId: string, permIds: string[]) => Promise<void>
-
-  /* 审批 #20 */
-  decide: (approvalNo: string, result: 'PASS' | 'REJECT', remark?: string) => Promise<void>
-  /** S4/S6 提交审批后回写一条，保证审批中心能看到刚产生的单子 */
-  recordApproval: (approval: ApprovalVO) => void
-}
-
 const byId = <T extends { id: string }>(list: T[], id: string) => list.find((x) => x.id === id)
 
 const empNoOf = (list: EmployeeVO[], empId: string) => byId(list, empId)?.empNo ?? empId
@@ -112,7 +78,7 @@ function errorText(reason: unknown): string {
 }
 
 /** 演示模式补日志：真实模式由服务端写，前端不再重复上报 */
-function demoLog(state: Pick<AdminStore, 'logs'>, input: LogInput): OperationLogVO[] {
+function demoLog(logs: OperationLogVO[], input: LogInput): OperationLogVO[] {
   const now = new Date()
   const pad = (n: number) => String(n).padStart(2, '0')
   const time = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
@@ -129,23 +95,25 @@ function demoLog(state: Pick<AdminStore, 'logs'>, input: LogInput): OperationLog
     clientIp: '10.20.31.14',
     createTime: time,
   }
-  return [entry, ...state.logs].slice(0, 200)
+  return [entry, ...logs].slice(0, 200)
 }
 
-export const useAdminStore = create<AdminStore>()((set, get) => ({
+export const useAdminStore = defineStore('admin', () => {
   // api 模式未拉到服务端数据前保持空集，避免把演示数据当成真实数据渲染
-  employees: IS_API_MODE ? [] : EMPLOYEES,
-  roles: IS_API_MODE ? [] : ROLES,
+  const employees = ref<EmployeeVO[]>(IS_API_MODE ? [] : EMPLOYEES)
+  const roles = ref<RoleVO[]>(IS_API_MODE ? [] : ROLES)
   // api 模式必须等 /permissions/tree 返回，不允许先用 mock 树顶替
-  permissions: IS_API_MODE ? [] : PERMISSION_TREE,
-  approvals: IS_API_MODE ? [] : APPROVALS,
-  logs: IS_API_MODE ? [] : OPERATION_LOGS,
-  loading: false,
-  loadError: null,
+  const permissions = ref<PermissionVO[]>(IS_API_MODE ? [] : PERMISSION_TREE)
+  const approvals = ref<ApprovalVO[]>(IS_API_MODE ? [] : APPROVALS)
+  const logs = ref<OperationLogVO[]>(IS_API_MODE ? [] : OPERATION_LOGS)
+  const loading = ref(false)
+  /** 最近一次加载失败的原因，页面据此提示「后端未启动」 */
+  const loadError = ref<string | null>(null)
 
-  refresh: async () => {
+  const refresh = async () => {
     if (!IS_API_MODE) return
-    set({ loading: true, loadError: null })
+    loading.value = true
+    loadError.value = null
     // 每个接口独立结算：某一域无权限（403）不应让其余管理数据一起加载失败
     const [empR, roleR, treeR, approvalR, logR] = await Promise.allSettled([
       apiEmployeesPage({ current: 1, size: 200 }),
@@ -155,84 +123,82 @@ export const useAdminStore = create<AdminStore>()((set, get) => ({
       apiOperationLogsPage({ current: 1, size: 200 }),
     ])
     const errors: string[] = []
-    const next: Partial<AdminStore> = {}
-    if (empR.status === 'fulfilled') next.employees = empR.value.records
+    if (empR.status === 'fulfilled') employees.value = empR.value.records
     else errors.push(`员工：${errorText(empR.reason)}`)
-    if (roleR.status === 'fulfilled') next.roles = roleR.value.records
+    if (roleR.status === 'fulfilled') roles.value = roleR.value.records
     else errors.push(`角色：${errorText(roleR.reason)}`)
-    if (treeR.status === 'fulfilled') next.permissions = treeR.value
+    if (treeR.status === 'fulfilled') permissions.value = treeR.value
     else errors.push(`权限树：${errorText(treeR.reason)}`)
-    if (approvalR.status === 'fulfilled') next.approvals = approvalR.value.records
+    if (approvalR.status === 'fulfilled') approvals.value = approvalR.value.records
     else errors.push(`审批：${errorText(approvalR.reason)}`)
-    if (logR.status === 'fulfilled') next.logs = logR.value.records
+    if (logR.status === 'fulfilled') logs.value = logR.value.records
     else errors.push(`日志：${errorText(logR.reason)}`)
-    set({ ...next, loading: false, loadError: errors.length ? errors.join('；') : null })
-  },
+    loading.value = false
+    loadError.value = errors.length ? errors.join('；') : null
+  }
 
-  loadPermissionTree: async () => {
+  const loadPermissionTree = async () => {
     if (!IS_API_MODE) return
     try {
       const tree = await apiPermissionTree()
-      set({ permissions: tree })
+      permissions.value = tree
     } catch (err) {
-      set({ loadError: `权限树：${errorText(err)}` })
+      loadError.value = `权限树：${errorText(err)}`
     }
-  },
+  }
 
   /* ----------------------------- 员工 ----------------------------- */
 
-  loadEmployee: async (empId) => {
-    if (!IS_API_MODE) return byId(get().employees, empId) ?? null
+  const loadEmployee = async (empId: string): Promise<EmployeeVO | null> => {
+    if (!IS_API_MODE) return byId(employees.value, empId) ?? null
     try {
       const vo = await apiEmployeeDetail(empId)
-      set((s) => ({ employees: s.employees.map((e) => (e.id === empId ? vo : e)) }))
+      employees.value = employees.value.map((e) => (e.id === empId ? vo : e))
       return vo
     } catch {
-      return byId(get().employees, empId) ?? null
+      return byId(employees.value, empId) ?? null
     }
-  },
+  }
 
-  saveEmployee: async (cmd, empId) => {
+  const saveEmployee = async (cmd: EmployeeSaveCmd, empId?: string) => {
     if (IS_API_MODE) {
       if (empId) await apiUpdateEmployee(empId, cmd)
       else await apiCreateEmployee(cmd)
-      await get().refresh()
+      await refresh()
       return
     }
     if (empId) {
-      const before = byId(get().employees, empId)
+      const before = byId(employees.value, empId)
       const roleList = (cmd.roleIds ?? before?.roles.map((r) => r.id) ?? [])
-        .map((id) => byId(get().roles, id))
+        .map((id) => byId(roles.value, id))
         .filter((r): r is RoleVO => Boolean(r))
-      set((s) => ({
-        employees: s.employees.map((e) =>
-          e.id === empId
-            ? {
-                ...e,
-                empName: cmd.empName,
-                phone: cmd.phone,
-                jobTitle: cmd.jobTitle ?? e.jobTitle,
-                loginName: cmd.loginName,
-                healthCertNo: cmd.healthCertNo ?? e.healthCertNo,
-                healthCertExpire: cmd.healthCertExpire ?? e.healthCertExpire,
-                entryDate: cmd.entryDate ?? e.entryDate,
-                roles: roleList.length ? roleList : e.roles,
-              }
-            : e,
-        ),
-        logs: demoLog(s, {
-          module: '员工档案',
-          action: 'EMP_UPDATE',
-          targetType: '员工',
-          targetId: before?.empNo ?? empId,
-          before: before ? { empName: before.empName, jobTitle: before.jobTitle, phone: before.phone } : null,
-          after: { empName: cmd.empName, jobTitle: cmd.jobTitle, phone: cmd.phone },
-        }),
-      }))
+      employees.value = employees.value.map((e) =>
+        e.id === empId
+          ? {
+              ...e,
+              empName: cmd.empName,
+              phone: cmd.phone,
+              jobTitle: cmd.jobTitle ?? e.jobTitle,
+              loginName: cmd.loginName,
+              healthCertNo: cmd.healthCertNo ?? e.healthCertNo,
+              healthCertExpire: cmd.healthCertExpire ?? e.healthCertExpire,
+              entryDate: cmd.entryDate ?? e.entryDate,
+              roles: roleList.length ? roleList : e.roles,
+            }
+          : e,
+      )
+      logs.value = demoLog(logs.value, {
+        module: '员工档案',
+        action: 'EMP_UPDATE',
+        targetType: '员工',
+        targetId: before?.empNo ?? empId,
+        before: before ? { empName: before.empName, jobTitle: before.jobTitle, phone: before.phone } : null,
+        after: { empName: cmd.empName, jobTitle: cmd.jobTitle, phone: cmd.phone },
+      })
       return
     }
-    const nextId = String(Math.max(...get().employees.map((e) => Number(e.id)), 0) + 1)
-    const roleList = (cmd.roleIds ?? []).map((id) => byId(get().roles, id)).filter((r): r is RoleVO => Boolean(r))
+    const nextId = String(Math.max(...employees.value.map((e) => Number(e.id)), 0) + 1)
+    const roleList = (cmd.roleIds ?? []).map((id) => byId(roles.value, id)).filter((r): r is RoleVO => Boolean(r))
     const created: EmployeeVO = {
       id: nextId,
       empNo: cmd.empNo,
@@ -250,148 +216,134 @@ export const useAdminStore = create<AdminStore>()((set, get) => ({
       lastLoginTime: null,
       roles: roleList,
     }
-    set((s) => ({
-      employees: [created, ...s.employees],
-      logs: demoLog(s, {
-        module: '员工档案',
-        action: 'EMP_CREATE',
-        targetType: '员工',
-        targetId: cmd.empNo,
-        after: { empName: cmd.empName, empNo: cmd.empNo, jobTitle: cmd.jobTitle, loginName: cmd.loginName },
-      }),
-    }))
-  },
+    employees.value = [created, ...employees.value]
+    logs.value = demoLog(logs.value, {
+      module: '员工档案',
+      action: 'EMP_CREATE',
+      targetType: '员工',
+      targetId: cmd.empNo,
+      after: { empName: cmd.empName, empNo: cmd.empNo, jobTitle: cmd.jobTitle, loginName: cmd.loginName },
+    })
+  }
 
-  resetPassword: async (empId, newPassword) => {
+  const resetPassword = async (empId: string, newPassword: string) => {
     if (IS_API_MODE) {
       await apiResetPassword(empId, newPassword)
       return
     }
-    set((s) => ({
-      logs: demoLog(s, {
-        module: '员工档案',
-        action: 'PWD_RESET',
-        targetType: '员工',
-        targetId: empNoOf(s.employees, empId),
-        after: { resetBy: '门店管理员' },
-      }),
-    }))
-  },
+    logs.value = demoLog(logs.value, {
+      module: '员工档案',
+      action: 'PWD_RESET',
+      targetType: '员工',
+      targetId: empNoOf(employees.value, empId),
+      after: { resetBy: '门店管理员' },
+    })
+  }
 
-  updateStatus: async (empId, status) => {
+  const updateStatus = async (empId: string, status: Extract<EmployeeStatus, 1 | 2>) => {
     if (IS_API_MODE) {
       await apiUpdateEmployeeStatus(empId, status)
-      await get().refresh()
+      await refresh()
       return
     }
-    const before = byId(get().employees, empId)
-    set((s) => ({
-      employees: s.employees.map((e) => (e.id === empId ? { ...e, status } : e)),
-      logs: demoLog(s, {
-        module: '员工档案',
-        action: 'EMP_STATUS',
-        targetType: '员工',
-        targetId: before?.empNo ?? empId,
-        before: { status: before?.status },
-        after: { status },
-      }),
-    }))
-  },
+    const before = byId(employees.value, empId)
+    employees.value = employees.value.map((e) => (e.id === empId ? { ...e, status } : e))
+    logs.value = demoLog(logs.value, {
+      module: '员工档案',
+      action: 'EMP_STATUS',
+      targetType: '员工',
+      targetId: before?.empNo ?? empId,
+      before: { status: before?.status },
+      after: { status },
+    })
+  }
 
-  disableOnLeave: async (empId, leaveDate) => {
+  const disableOnLeave = async (empId: string, leaveDate?: string) => {
     if (IS_API_MODE) {
       await apiDisableOnLeave(empId, leaveDate)
-      await get().refresh()
+      await refresh()
       return
     }
-    const before = byId(get().employees, empId)
-    set((s) => ({
-      employees: s.employees.map((e) => (e.id === empId ? { ...e, status: 0 } : e)),
-      logs: demoLog(s, {
-        module: '员工档案',
-        action: 'EMP_LEAVE',
-        targetType: '员工',
-        targetId: before?.empNo ?? empId,
-        before: { status: before?.status },
-        after: { status: 0, leaveDate: leaveDate ?? '' },
-      }),
-    }))
-  },
+    const before = byId(employees.value, empId)
+    employees.value = employees.value.map((e) => (e.id === empId ? { ...e, status: 0 } : e))
+    logs.value = demoLog(logs.value, {
+      module: '员工档案',
+      action: 'EMP_LEAVE',
+      targetType: '员工',
+      targetId: before?.empNo ?? empId,
+      before: { status: before?.status },
+      after: { status: 0, leaveDate: leaveDate ?? '' },
+    })
+  }
 
-  updateQuota: async (empId, limit) => {
+  const updateQuota = async (empId: string, limit: number) => {
     if (IS_API_MODE) {
       await apiUpdateApprovalLimit(empId, limit)
-      await get().refresh()
+      await refresh()
       return
     }
-    const before = byId(get().employees, empId)
-    set((s) => ({
-      employees: s.employees.map((e) => (e.id === empId ? { ...e, approvalLimit: limit } : e)),
-      logs: demoLog(s, {
-        module: '员工档案',
-        action: 'QUOTA_CHANGE',
-        targetType: '员工',
-        targetId: before?.empNo ?? empId,
-        before: { approvalLimit: before?.approvalLimit },
-        after: { approvalLimit: limit },
-      }),
-    }))
-  },
+    const before = byId(employees.value, empId)
+    employees.value = employees.value.map((e) => (e.id === empId ? { ...e, approvalLimit: limit } : e))
+    logs.value = demoLog(logs.value, {
+      module: '员工档案',
+      action: 'QUOTA_CHANGE',
+      targetType: '员工',
+      targetId: before?.empNo ?? empId,
+      before: { approvalLimit: before?.approvalLimit },
+      after: { approvalLimit: limit },
+    })
+  }
 
-  assignRoles: async (empId, roleIds) => {
+  const assignRoles = async (empId: string, roleIds: string[]) => {
     if (IS_API_MODE) {
       await apiAssignRoles(empId, roleIds)
-      await get().refresh()
+      await refresh()
       return
     }
-    const before = byId(get().employees, empId)
-    const roleList = roleIds.map((id) => byId(get().roles, id)).filter((r): r is RoleVO => Boolean(r))
-    set((s) => ({
-      employees: s.employees.map((e) => (e.id === empId ? { ...e, roles: roleList } : e)),
-      logs: demoLog(s, {
-        module: '员工档案',
-        action: 'ROLE_ASSIGN',
-        targetType: '员工',
-        targetId: before?.empNo ?? empId,
-        before: { roleIds: before?.roles.map((r) => r.id) },
-        after: { roleIds },
-      }),
-    }))
-  },
+    const before = byId(employees.value, empId)
+    const roleList = roleIds.map((id) => byId(roles.value, id)).filter((r): r is RoleVO => Boolean(r))
+    employees.value = employees.value.map((e) => (e.id === empId ? { ...e, roles: roleList } : e))
+    logs.value = demoLog(logs.value, {
+      module: '员工档案',
+      action: 'ROLE_ASSIGN',
+      targetType: '员工',
+      targetId: before?.empNo ?? empId,
+      before: { roleIds: before?.roles.map((r) => r.id) },
+      after: { roleIds },
+    })
+  }
 
   /* ----------------------------- 角色 ----------------------------- */
 
-  saveRole: async (cmd, roleId) => {
+  const saveRole = async (cmd: RoleSaveCmd, roleId?: string): Promise<string> => {
     if (IS_API_MODE) {
       if (roleId) {
         await apiUpdateRole(roleId, cmd)
-        await get().refresh()
+        await refresh()
         return roleId
       }
       const newId = await apiCreateRole(cmd)
-      await get().refresh()
+      await refresh()
       return newId
     }
     if (roleId) {
-      const before = byId(get().roles, roleId)
-      set((s) => ({
-        roles: s.roles.map((r) =>
-          r.id === roleId
-            ? { ...r, roleName: cmd.roleName, roleCode: cmd.roleCode, dataScope: cmd.dataScope ?? r.dataScope, remark: cmd.remark ?? r.remark, status: cmd.status ?? r.status }
-            : r,
-        ),
-        logs: demoLog(s, {
-          module: '角色权限',
-          action: 'ROLE_SAVE',
-          targetType: '角色',
-          targetId: before?.roleCode ?? roleId,
-          before: before ? { roleName: before.roleName, dataScope: before.dataScope } : null,
-          after: { roleName: cmd.roleName, dataScope: cmd.dataScope },
-        }),
-      }))
+      const before = byId(roles.value, roleId)
+      roles.value = roles.value.map((r) =>
+        r.id === roleId
+          ? { ...r, roleName: cmd.roleName, roleCode: cmd.roleCode, dataScope: cmd.dataScope ?? r.dataScope, remark: cmd.remark ?? r.remark, status: cmd.status ?? r.status }
+          : r,
+      )
+      logs.value = demoLog(logs.value, {
+        module: '角色权限',
+        action: 'ROLE_SAVE',
+        targetType: '角色',
+        targetId: before?.roleCode ?? roleId,
+        before: before ? { roleName: before.roleName, dataScope: before.dataScope } : null,
+        after: { roleName: cmd.roleName, dataScope: cmd.dataScope },
+      })
       return roleId
     }
-    const nextId = String(Math.max(...get().roles.map((r) => Number(r.id)), 0) + 1)
+    const nextId = String(Math.max(...roles.value.map((r) => Number(r.id)), 0) + 1)
     const created: RoleVO = {
       id: nextId,
       roleCode: cmd.roleCode,
@@ -402,106 +354,121 @@ export const useAdminStore = create<AdminStore>()((set, get) => ({
       remark: cmd.remark ?? null,
       permIds: [],
     }
-    set((s) => ({
-      roles: [...s.roles, created],
-      logs: demoLog(s, {
-        module: '角色权限',
-        action: 'ROLE_SAVE',
-        targetType: '角色',
-        targetId: cmd.roleCode,
-        after: { roleCode: cmd.roleCode, roleName: cmd.roleName, dataScope: created.dataScope },
-      }),
-    }))
+    roles.value = [...roles.value, created]
+    logs.value = demoLog(logs.value, {
+      module: '角色权限',
+      action: 'ROLE_SAVE',
+      targetType: '角色',
+      targetId: cmd.roleCode,
+      after: { roleCode: cmd.roleCode, roleName: cmd.roleName, dataScope: created.dataScope },
+    })
     return nextId
-  },
+  }
 
-  removeRole: async (roleId) => {
+  const removeRole = async (roleId: string) => {
     if (IS_API_MODE) {
       await apiDeleteRole(roleId)
-      await get().refresh()
+      await refresh()
       return
     }
-    const target = byId(get().roles, roleId)
-    set((s) => ({
-      roles: s.roles.filter((r) => r.id !== roleId),
-      logs: demoLog(s, {
-        module: '角色权限',
-        action: 'ROLE_SAVE',
-        targetType: '角色',
-        targetId: target?.roleCode ?? roleId,
-        before: target ? { roleName: target.roleName, permIds: target.permIds } : null,
-        after: { deleted: true },
-      }),
-    }))
-  },
+    const target = byId(roles.value, roleId)
+    roles.value = roles.value.filter((r) => r.id !== roleId)
+    logs.value = demoLog(logs.value, {
+      module: '角色权限',
+      action: 'ROLE_SAVE',
+      targetType: '角色',
+      targetId: target?.roleCode ?? roleId,
+      before: target ? { roleName: target.roleName, permIds: target.permIds } : null,
+      after: { deleted: true },
+    })
+  }
 
-  assignPermissions: async (roleId, permIds) => {
+  const assignPermissions = async (roleId: string, permIds: string[]) => {
     if (IS_API_MODE) {
       await apiAssignPermissions(roleId, permIds)
-      await get().refresh()
+      await refresh()
       return
     }
-    const before = byId(get().roles, roleId)
-    set((s) => ({
-      roles: s.roles.map((r) => (r.id === roleId ? { ...r, permIds } : r)),
-      logs: demoLog(s, {
-        module: '角色权限',
-        action: 'ROLE_PERM_ASSIGN',
-        targetType: '角色',
-        targetId: before?.roleCode ?? roleId,
-        before: { permIds: before?.permIds },
-        after: { permIds },
-      }),
-    }))
-  },
+    const before = byId(roles.value, roleId)
+    roles.value = roles.value.map((r) => (r.id === roleId ? { ...r, permIds } : r))
+    logs.value = demoLog(logs.value, {
+      module: '角色权限',
+      action: 'ROLE_PERM_ASSIGN',
+      targetType: '角色',
+      targetId: before?.roleCode ?? roleId,
+      before: { permIds: before?.permIds },
+      after: { permIds },
+    })
+  }
 
   /* ----------------------------- 审批 ----------------------------- */
 
-  decide: async (approvalNo, result, remark) => {
+  const decide = async (approvalNo: string, result: 'PASS' | 'REJECT', remark?: string) => {
     if (IS_API_MODE) {
       await decideApproval(approvalNo, { result, remark })
-      await get().refresh()
+      await refresh()
       return
     }
-    const before = get().approvals.find((a) => a.approvalNo === approvalNo)
+    const before = approvals.value.find((a) => a.approvalNo === approvalNo)
     const now = new Date()
     const pad = (n: number) => String(n).padStart(2, '0')
     const time = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
-    set((s) => ({
-      approvals: s.approvals.map((a) =>
-        a.approvalNo === approvalNo
-          ? {
-              ...a,
-              approveResult: result === 'PASS' ? 1 : 2,
-              approveTime: time,
-              approveRemark: remark ?? null,
-              approverEmpId: DEMO_OPERATOR,
-              approverEmpName: '示例店长',
-            }
-          : a,
-      ),
-      logs: demoLog(s, {
-        module: '审批',
-        action: 'APPROVAL_DECIDE',
-        targetType: '审批单',
-        targetId: approvalNo,
-        before: { approveResult: before?.approveResult ?? 0 },
-        after: { approveResult: result === 'PASS' ? 1 : 2, remark: remark ?? '' },
-      }),
-    }))
-  },
+    approvals.value = approvals.value.map((a) =>
+      a.approvalNo === approvalNo
+        ? {
+            ...a,
+            approveResult: result === 'PASS' ? 1 : 2,
+            approveTime: time,
+            approveRemark: remark ?? null,
+            approverEmpId: DEMO_OPERATOR,
+            approverEmpName: '示例店长',
+          }
+        : a,
+    )
+    logs.value = demoLog(logs.value, {
+      module: '审批',
+      action: 'APPROVAL_DECIDE',
+      targetType: '审批单',
+      targetId: approvalNo,
+      before: { approveResult: before?.approveResult ?? 0 },
+      after: { approveResult: result === 'PASS' ? 1 : 2, remark: remark ?? '' },
+    })
+  }
 
-  recordApproval: (approval) =>
-    set((s) => ({
-      approvals: s.approvals.some((a) => a.approvalNo === approval.approvalNo)
-        ? s.approvals
-        : [approval, ...s.approvals],
-      logs: demoLog(s, {
-        module: '审批',
-        action: 'APPROVAL_SUBMIT',
-        targetType: BIZ_TARGET[approval.bizType] ?? '业务单',
-        targetId: approval.bizNo ?? approval.bizId,
-        after: { approvalNo: approval.approvalNo, applyAmount: approval.applyAmount },
-      }),
-    })),
-}))
+  const recordApproval = (approval: ApprovalVO) => {
+    approvals.value = approvals.value.some((a) => a.approvalNo === approval.approvalNo)
+      ? approvals.value
+      : [approval, ...approvals.value]
+    logs.value = demoLog(logs.value, {
+      module: '审批',
+      action: 'APPROVAL_SUBMIT',
+      targetType: BIZ_TARGET[approval.bizType] ?? '业务单',
+      targetId: approval.bizNo ?? approval.bizId,
+      after: { approvalNo: approval.approvalNo, applyAmount: approval.applyAmount },
+    })
+  }
+
+  return {
+    employees,
+    roles,
+    permissions,
+    approvals,
+    logs,
+    loading,
+    loadError,
+    refresh,
+    loadPermissionTree,
+    loadEmployee,
+    saveEmployee,
+    resetPassword,
+    updateStatus,
+    disableOnLeave,
+    updateQuota,
+    assignRoles,
+    saveRole,
+    removeRole,
+    assignPermissions,
+    decide,
+    recordApproval,
+  }
+})

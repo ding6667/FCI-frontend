@@ -1,0 +1,77 @@
+import { defineAsyncComponent } from 'vue'
+import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import StoreLayout from '@/layouts/StoreLayout.vue'
+import LoginPage from '@/pages/LoginPage.vue'
+import { useAppStore } from '@/store/useAppStore'
+
+/**
+ * 业务页按路由懒加载：
+ * 登录页首屏必须同步加载（否则白屏绕一圈），其余页面拆成独立 chunk，
+ * 首屏只加载当前页，避免把 ant-design-vue 全量算进首包。
+ */
+const DashboardPage = defineAsyncComponent(() => import('@/pages/DashboardPage.vue'))
+const PosPage = defineAsyncComponent(() => import('@/pages/PosPage.vue'))
+const ExpiryPage = defineAsyncComponent(() => import('@/pages/ExpiryPage.vue'))
+const OrdersPage = defineAsyncComponent(() => import('@/pages/OrdersPage.vue'))
+const InventoryPage = defineAsyncComponent(() => import('@/pages/InventoryPage.vue'))
+const MembersPage = defineAsyncComponent(() => import('@/pages/MembersPage.vue'))
+
+/* 管理台（SYS 员工域）同样按页分包，只有拥有对应权限点的员工才会加载 */
+const EmployeesPage = defineAsyncComponent(() => import('@/pages/admin/EmployeesPage.vue'))
+const RolesPage = defineAsyncComponent(() => import('@/pages/admin/RolesPage.vue'))
+const PermissionsPage = defineAsyncComponent(() => import('@/pages/admin/PermissionsPage.vue'))
+const ApprovalsPage = defineAsyncComponent(() => import('@/pages/admin/ApprovalsPage.vue'))
+const LogsPage = defineAsyncComponent(() => import('@/pages/admin/LogsPage.vue'))
+
+/* 二期人事（HR 域）六个页面，按权限点显隐入口，同样懒加载分包 */
+const ShiftsPage = defineAsyncComponent(() => import('@/pages/hr/ShiftsPage.vue'))
+const SchedulesPage = defineAsyncComponent(() => import('@/pages/hr/SchedulesPage.vue'))
+const AttendancePage = defineAsyncComponent(() => import('@/pages/hr/AttendancePage.vue'))
+const LeavesPage = defineAsyncComponent(() => import('@/pages/hr/LeavesPage.vue'))
+const CertificatesPage = defineAsyncComponent(() => import('@/pages/hr/CertificatesPage.vue'))
+const ProfilePage = defineAsyncComponent(() => import('@/pages/hr/ProfilePage.vue'))
+
+const routes: RouteRecordRaw[] = [
+  { path: '/login', component: LoginPage },
+  {
+    path: '/app',
+    component: StoreLayout,
+    children: [
+      { path: '', redirect: '/app/dashboard' },
+      { path: 'dashboard', component: DashboardPage },
+      { path: 'pos', component: PosPage },
+      { path: 'expiry', component: ExpiryPage },
+      { path: 'orders', component: OrdersPage },
+      { path: 'inventory', component: InventoryPage },
+      { path: 'members', component: MembersPage },
+      { path: 'admin/approvals', component: ApprovalsPage },
+      { path: 'admin/employees', component: EmployeesPage },
+      { path: 'admin/roles', component: RolesPage },
+      { path: 'admin/permissions', component: PermissionsPage },
+      { path: 'admin/logs', component: LogsPage },
+      { path: 'hr/shifts', component: ShiftsPage },
+      { path: 'hr/schedules', component: SchedulesPage },
+      { path: 'hr/attendance', component: AttendancePage },
+      { path: 'hr/leaves', component: LeavesPage },
+      { path: 'hr/certificates', component: CertificatesPage },
+      { path: 'hr/profile', component: ProfilePage },
+    ],
+  },
+  { path: '/', redirect: '/app/dashboard' },
+  { path: '/:pathMatch(.*)*', redirect: '/app/dashboard' },
+]
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes,
+})
+
+// 未登录访问门店台：跳回登录页（对应原 RequireAuth）
+router.beforeEach((to) => {
+  if (to.path.startsWith('/app') && !useAppStore().loggedIn) {
+    return { path: '/login', replace: true }
+  }
+  return true
+})
+
+export default router

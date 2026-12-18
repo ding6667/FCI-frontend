@@ -11,10 +11,35 @@ import type {
   Transfer,
 } from '@/types'
 
+export interface StoreOption {
+  id: string
+  name: string
+}
+
+/** 门店主键字典：调拨/入库等写操作按真实门店 ID 提交 */
+export const STORES: StoreOption[] = [
+  { id: '0', name: '中心仓 · 双流冷链' },
+  { id: '1', name: '望江路店' },
+  { id: '2', name: '玉林路店' },
+  { id: '3', name: '春熙路店' },
+]
+
+export interface SupplierOption {
+  id: string
+  name: string
+}
+
+/** 供应商主键字典：到货登记与验收按真实供应商 ID 提交 */
+export const SUPPLIERS: SupplierOption[] = [
+  { id: '1', name: '成都鲜丰果蔬合作社' },
+  { id: '2', name: '赣州橙乡供应链' },
+  { id: '3', name: '上海万果冷链' },
+]
+
 export const RECEIVING: Receiving[] = [
-  { id: 'rc1', no: 'RC20261103-01', name: '丹东草莓', icon: 'strawberry', supplier: '成都鲜丰果蔬合作社', eta: '06:00', ordered: 30, unit: '盒', cert: true, temp: 2.8, status: '待验收', batch: 'B20261102-01' },
-  { id: 'rc2', no: 'RC20261103-02', name: '赣南脐橙', icon: 'orange', supplier: '赣州橙乡供应链', eta: '07:10', ordered: 120, unit: 'kg', cert: false, temp: 3.2, status: '待验收', batch: 'B20261103-01' },
-  { id: 'rc3', no: 'RC20261103-03', name: '智利车厘子', icon: 'cherry', supplier: '上海万果冷链', eta: '05:40', ordered: 20, actual: 20, unit: '盒', cert: true, temp: 2.5, status: '已入库', batch: 'B20261031-01' },
+  { id: 'rc1', storeId: '1', supplierId: '1', skuId: '2', no: 'RC20261103-01', name: '丹东草莓', icon: 'strawberry', supplier: '成都鲜丰果蔬合作社', eta: '06:00', ordered: 30, unit: '盒', cert: true, temp: 2.8, status: '待验收', batch: 'B20261102-01' },
+  { id: 'rc2', storeId: '1', supplierId: '2', skuId: '5', no: 'RC20261103-02', name: '赣南脐橙', icon: 'orange', supplier: '赣州橙乡供应链', eta: '07:10', ordered: 120, unit: 'kg', cert: false, temp: 3.2, status: '待验收', batch: 'B20261103-01' },
+  { id: 'rc3', storeId: '1', supplierId: '3', skuId: '3', no: 'RC20261103-03', name: '智利车厘子', icon: 'cherry', supplier: '上海万果冷链', eta: '05:40', ordered: 20, actual: 20, unit: '盒', cert: true, temp: 2.5, status: '已入库', batch: 'B20261031-01' },
 ]
 
 export const RECEIVING_LOGS: ReceivingLog[] = [
@@ -23,10 +48,10 @@ export const RECEIVING_LOGS: ReceivingLog[] = [
 ]
 
 export const TRANSFERS: Transfer[] = [
-  { id: 'tr1', no: 'TR20261103-01', name: '金枕榴莲肉', batch: 'B20261101-09', qty: 6, unit: '盒', from: '中心仓 · 双流冷链', to: '望江路店', remain: 4, status: '在途', applicant: '李明', time: '09:18' },
-  { id: 'tr2', no: 'TR20261103-02', name: '阳光玫瑰', batch: 'B20261030-07', qty: 10, unit: '盒', from: '望江路店', to: '玉林路店', remain: 1, status: '待审批', applicant: '王芳', time: '09:42' },
-  { id: 'tr3', no: 'TR20261103-03', name: '红富士苹果', batch: 'B20261101-02', qty: 18, unit: 'kg', from: '望江路店', to: '春熙路店', remain: 7, status: '待出库', applicant: '陈敏', time: '08:56' },
-  { id: 'tr4', no: 'TR20261102-06', name: '云南蓝莓', batch: 'B20261029-11', qty: 8, unit: '盒', from: '玉林路店', to: '望江路店', remain: 3, status: '已完成', applicant: '周杰', time: '昨天 16:20' },
+  { id: 'tr1', transferId: '1', fromStoreId: '0', toStoreId: '1', skuId: '10', batchId: '7', no: 'TR20261103-01', name: '金枕榴莲肉', batch: 'B20261101-09', qty: 6, unit: '盒', from: '中心仓 · 双流冷链', to: '望江路店', remain: 4, status: '在途', applicant: '李明', time: '09:18' },
+  { id: 'tr2', transferId: '2', fromStoreId: '1', toStoreId: '2', skuId: '6', batchId: '2', no: 'TR20261103-02', name: '阳光玫瑰', batch: 'B20261030-07', qty: 10, unit: '盒', from: '望江路店', to: '玉林路店', remain: 1, status: '待审批', applicant: '王芳', time: '09:42' },
+  { id: 'tr3', transferId: '3', fromStoreId: '1', toStoreId: '3', skuId: '1', batchId: '8', no: 'TR20261103-03', name: '红富士苹果', batch: 'B20261101-02', qty: 18, unit: 'kg', from: '望江路店', to: '春熙路店', remain: 7, status: '待出库', applicant: '陈敏', time: '08:56' },
+  { id: 'tr4', transferId: '4', fromStoreId: '2', toStoreId: '1', skuId: '8', batchId: '3', no: 'TR20261102-06', name: '云南蓝莓', batch: 'B20261029-11', qty: 8, unit: '盒', from: '玉林路店', to: '望江路店', remain: 3, status: '已完成', applicant: '周杰', time: '昨天 16:20' },
 ]
 
 export const STOCKTAKES: Stocktake[] = [
@@ -36,16 +61,16 @@ export const STOCKTAKES: Stocktake[] = [
 ]
 
 export const AFTER_SALES: AfterSale[] = [
-  { id: 'as1', no: 'AS20261103-01', order: 'O20261103-0162', member: '苏小满', level: 'GOLD', channel: '小程序', type: '坏果', paid: 35.8, ratio: 0.3, amount: 10.74, status: '待复检', hours: 3, restock: '报损', time: '09:46' },
-  { id: 'as2', no: 'AS20261103-02', order: 'O20261102-0281', member: '陈望', level: 'PLATINUM', channel: '美团', type: '短重', paid: 22.4, ratio: 0.2, amount: 4.48, status: '待审批', hours: 6, restock: '回库', time: '09:28' },
-  { id: 'as3', no: 'AS20261103-03', order: 'O20261102-0244', member: '周岚', level: 'NORMAL', channel: '小程序', type: '坏果', paid: 19.9, ratio: 0.5, amount: 9.95, status: '已退款', hours: 8, restock: '报损', time: '09:05', refundTime: '09:18' },
+  { id: 'as1', ticketId: '1', orderId: '162', memberId: '1', skuId: '2', batchId: '6', no: 'AS20261103-01', order: 'O20261103-0162', member: '苏小满', level: 'GOLD', channel: '小程序', type: '坏果', paid: 35.8, ratio: 0.3, amount: 10.74, status: '待复检', hours: 3, restock: '报损', time: '09:46' },
+  { id: 'as2', ticketId: '2', orderId: '281', memberId: '2', skuId: '6', batchId: '2', approvalId: 'ap2', no: 'AS20261103-02', order: 'O20261102-0281', member: '陈望', level: 'PLATINUM', channel: '美团', type: '短重', paid: 22.4, ratio: 0.2, amount: 4.48, status: '待审批', hours: 6, restock: '回库', time: '09:28' },
+  { id: 'as3', ticketId: '3', orderId: '244', memberId: '4', skuId: '6', batchId: '2', approvalId: 'ap3', no: 'AS20261103-03', order: 'O20261102-0244', member: '周岚', level: 'NORMAL', channel: '小程序', type: '坏果', paid: 19.9, ratio: 0.5, amount: 9.95, status: '已退款', hours: 8, restock: '报损', time: '09:05', refundTime: '09:18' },
 ]
 
 export const RESERVATIONS: Reservation[] = [
-  { id: 'pv1', no: 'PV20261103-01', name: '果链鲜果礼盒', icon: 'gift', member: '何雨桐', phone: '135****1126', qty: 1, pickup: '今日 18:00', deposit: 30, total: 128, code: '682913', status: '待到货', time: '09:32' },
-  { id: 'pv2', no: 'PV20261103-02', name: '丹东草莓', icon: 'strawberry', member: '苏小满', phone: '138****2046', qty: 2, pickup: '今日 17:30', deposit: 20, total: 39.8, code: '314526', status: '待自提', time: '09:15' },
-  { id: 'pv3', no: 'PV20261103-03', name: '阳光玫瑰', icon: 'grape', member: '陈建国', phone: '133****7742', qty: 1, pickup: '今日 12:00', deposit: 10, total: 25.9, code: '905178', status: '已核销', time: '08:40', pickupTime: '11:58' },
-  { id: 'pv4', no: 'PV20261102-05', name: '每日果切拼盘', icon: 'cut', member: '李文博', phone: '136****5521', qty: 2, pickup: '昨天 19:00', deposit: 20, total: 48.2, code: '271864', status: '待自提', time: '昨天 17:50' },
+  { id: 'pv1', storeId: '1', memberId: '5', skuId: '12', orderId: '4', no: 'PV20261103-01', name: '果链鲜果礼盒', icon: 'gift', member: '何雨桐', phone: '135****1126', qty: 1, pickup: '今日 18:00', deposit: 30, total: 128, code: '682913', status: '待到货', time: '09:32' },
+  { id: 'pv2', storeId: '1', memberId: '1', skuId: '2', orderId: '1', no: 'PV20261103-02', name: '丹东草莓', icon: 'strawberry', member: '苏小满', phone: '138****2046', qty: 2, pickup: '今日 17:30', deposit: 20, total: 39.8, code: '314526', status: '待自提', time: '09:15' },
+  { id: 'pv3', storeId: '1', memberId: '6', skuId: '6', orderId: '3', no: 'PV20261103-03', name: '阳光玫瑰', icon: 'grape', member: '陈建国', phone: '133****7742', qty: 1, pickup: '今日 12:00', deposit: 10, total: 25.9, code: '905178', status: '已核销', time: '08:40', pickupTime: '11:58' },
+  { id: 'pv4', storeId: '1', memberId: '3', skuId: '9', orderId: '2', no: 'PV20261102-05', name: '每日果切拼盘', icon: 'cut', member: '李文博', phone: '136****5521', qty: 2, pickup: '昨天 19:00', deposit: 20, total: 48.2, code: '271864', status: '待自提', time: '昨天 17:50' },
 ]
 
 export const LICENSES: License[] = [

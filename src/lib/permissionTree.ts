@@ -11,8 +11,10 @@ export interface PermissionGroup {
 /** 递归收集叶子权限点：permType=1 是业务域分组，本身不可授权 */
 export function collectPermissionLeaves(node: PermissionVO): PermissionVO[] {
   const children = Array.isArray(node.children) ? node.children : []
-  if (node.permType === 1) return children.flatMap(collectPermissionLeaves)
-  return [node]
+  if (node.permType === 1 && children.length) {
+    return [{ ...node, children: [] }, ...children.flatMap(collectPermissionLeaves)]
+  }
+  return children.length ? children.flatMap(collectPermissionLeaves) : [node]
 }
 
 /**
@@ -25,8 +27,9 @@ export function toPermissionGroups(tree: PermissionVO[]): PermissionGroup[] {
   const groups: PermissionGroup[] = []
   const flat: PermissionVO[] = []
   for (const node of tree) {
-    const leaves = collectPermissionLeaves(node)
-    if (node.permType === 1 || leaves.length > 0) {
+    const children = Array.isArray(node.children) ? node.children : []
+    if (children.length) {
+      const leaves = children.flatMap(collectPermissionLeaves)
       if (leaves.length) {
         groups.push({
           id: node.id,
@@ -36,7 +39,7 @@ export function toPermissionGroups(tree: PermissionVO[]): PermissionGroup[] {
           children: leaves,
         })
       }
-    } else {
+    } else if (node.permType !== 1) {
       flat.push(node)
     }
   }

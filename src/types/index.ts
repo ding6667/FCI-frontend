@@ -66,6 +66,8 @@ export type BatchStatus = '待处置' | '已折价' | '审批中' | '已转果�
 
 export interface Batch {
   id: string
+  batchId: string
+  skuId: string
   batch: string
   name: string
   icon: string
@@ -81,6 +83,8 @@ export interface Batch {
 }
 
 export interface OrderItem {
+  skuId: string
+  batchId?: string
   name: string
   icon: string
   qty: number
@@ -95,6 +99,9 @@ export interface OrderItem {
 export type OrderStatus = '待拣货' | '待打包' | '配送中' | '已完成'
 
 export interface Order {
+  orderId: string
+  storeId: string
+  memberId?: string
   no: string
   channel: string
   status: OrderStatus
@@ -115,6 +122,10 @@ export interface ChannelStock {
 
 export interface InventoryRow {
   id: string
+  skuId: string
+  storeId: string
+  /** 批次主键，盘点/调拨回写按批次维度提交 */
+  batchId?: string
   name: string
   batch: string
   icon: string
@@ -132,6 +143,7 @@ export interface InventoryRow {
 export interface TicketLine {
   uid: number
   pid: string
+  skuId: string
   qty: number
   weight?: number
   /** 已应用临期 7 折 */
@@ -215,6 +227,9 @@ export type ReceivingStatus = '待验收' | '已入库' | '已拒绝'
 
 export interface Receiving {
   id: string
+  storeId: string
+  supplierId: string
+  skuId: string
   no: string
   name: string
   icon: string
@@ -239,6 +254,11 @@ export type TransferStatus = '待审批' | '待出库' | '在途' | '已完成'
 
 export interface Transfer {
   id: string
+  transferId: string
+  fromStoreId: string
+  toStoreId: string
+  skuId: string
+  batchId?: string
   no: string
   name: string
   batch: string
@@ -275,6 +295,15 @@ export interface Stocktake {
 
 export interface AfterSale {
   id: string
+  ticketId: string
+  orderId: string
+  memberId?: string
+  /** 报损回写用的商品主键 */
+  skuId?: string
+  /** 报损回写用的批次主键 */
+  batchId?: string
+  /** 审批单主键，报损回写关联的审批记录 */
+  approvalId?: string
   no: string
   order: string
   member: string
@@ -293,6 +322,11 @@ export interface AfterSale {
 
 export interface Reservation {
   id: string
+  storeId: string
+  memberId?: string
+  skuId: string
+  /** 关联订单主键，核销/到货时回写对应订单 */
+  orderId?: string
   no: string
   name: string
   icon: string

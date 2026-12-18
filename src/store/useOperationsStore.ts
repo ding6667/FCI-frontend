@@ -1,4 +1,5 @@
-import { create } from 'zustand'
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
 import { operationsApi, type NewAfterSale, type NewInspection, type NewReceiving, type NewReservation, type NewStocktake, type NewTransfer } from '@/api/operations'
 import {
   AFTER_SALES,
@@ -29,174 +30,170 @@ import type {
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 
-interface OperationsStore {
-  receiving: Receiving[]
-  receivingLogs: ReceivingLog[]
-  transfers: Transfer[]
-  stocktakes: Stocktake[]
-  afterSales: AfterSale[]
-  reservations: Reservation[]
-  licenses: License[]
-  inspections: Inspection[]
-  lossLedger: LossLedger[]
-  coldRecords: ColdRecord[]
-  shiftClosed: boolean
-  shiftReceiver: string
+export const useOperationsStore = defineStore('operations', () => {
+  const receiving = ref<Receiving[]>(clone(RECEIVING))
+  const receivingLogs = ref<ReceivingLog[]>(clone(RECEIVING_LOGS))
+  const transfers = ref<Transfer[]>(clone(TRANSFERS))
+  const stocktakes = ref<Stocktake[]>(clone(STOCKTAKES))
+  const afterSales = ref<AfterSale[]>(clone(AFTER_SALES))
+  const reservations = ref<Reservation[]>(clone(RESERVATIONS))
+  const licenses = ref<License[]>(clone(LICENSES))
+  const inspections = ref<Inspection[]>(clone(INSPECTIONS))
+  const lossLedger = ref<LossLedger[]>(clone(LOSS_LEDGER))
+  const coldRecords = ref<ColdRecord[]>(clone(COLD_RECORDS))
+  const shiftClosed = ref(false)
+  const shiftReceiver = ref('')
 
-  createReceiving: (input: NewReceiving) => Promise<Receiving>
-  confirmReceiving: (id: string, actual: number) => Promise<Receiving | null>
-  requestTransfer: (input: NewTransfer) => Promise<Transfer>
-  advanceTransfer: (id: string, action: 'ship' | 'receive') => Promise<Transfer | null>
-  createStocktake: (input: NewStocktake) => Promise<Stocktake>
-  submitStocktake: (id: string, rows: StocktakeRow[], reason: string) => Promise<Stocktake | null>
-  createAfterSale: (input: NewAfterSale) => Promise<AfterSale>
-  processAfterSale: (id: string) => Promise<AfterSale | null>
-  createReservation: (input: NewReservation) => Promise<Reservation>
-  notifyReservation: (id: string) => Promise<Reservation | null>
-  verifyReservation: (id: string, code: string) => Promise<Reservation | null>
-  addInspection: (input: NewInspection) => Promise<Inspection>
-  renewLicense: (id: string, expiry: string, no: string) => Promise<License | null>
-  closeShift: (receiver: string) => Promise<void>
-}
-
-export const useOperationsStore = create<OperationsStore>((set, get) => ({
-  receiving: clone(RECEIVING),
-  receivingLogs: clone(RECEIVING_LOGS),
-  transfers: clone(TRANSFERS),
-  stocktakes: clone(STOCKTAKES),
-  afterSales: clone(AFTER_SALES),
-  reservations: clone(RESERVATIONS),
-  licenses: clone(LICENSES),
-  inspections: clone(INSPECTIONS),
-  lossLedger: clone(LOSS_LEDGER),
-  coldRecords: clone(COLD_RECORDS),
-  shiftClosed: false,
-  shiftReceiver: '',
-
-  createReceiving: async (input) => {
+  const createReceiving = async (input: NewReceiving): Promise<Receiving> => {
     const created = await operationsApi.createReceiving(input)
-    set((s) => ({ receiving: [created, ...s.receiving] }))
+    receiving.value = [created, ...receiving.value]
     return created
-  },
+  }
 
-  confirmReceiving: async (receivingId, actual) => {
-    const current = get().receiving.find((item) => item.id === receivingId)
+  const confirmReceiving = async (receivingId: string, actual: number): Promise<Receiving | null> => {
+    const current = receiving.value.find((item) => item.id === receivingId)
     if (!current || current.status !== '待验收') return null
     const updated = await operationsApi.confirmReceiving(current, actual)
-    set((s) => ({
-      receiving: s.receiving.map((item) => item.id === updated.id ? updated : item),
-      receivingLogs: [
-        {
-          time: nowHM(),
-          title: updated.status === '已入库'
-            ? `${updated.name} 净重 ${actual} ${updated.unit} 验收入库`
-            : `${updated.name} 温度 ${updated.temp}℃ 异常，拒绝入库`,
-          by: '当前值班店长',
-        },
-        ...s.receivingLogs,
-      ],
-    }))
+    receiving.value = receiving.value.map((item) => item.id === updated.id ? updated : item)
+    receivingLogs.value = [
+      {
+        time: nowHM(),
+        title: updated.status === '已入库'
+          ? `${updated.name} 净重 ${actual} ${updated.unit} 验收入库`
+          : `${updated.name} 温度 ${updated.temp}℃ 异常，拒绝入库`,
+        by: '当前值班店长',
+      },
+      ...receivingLogs.value,
+    ]
     return updated
-  },
+  }
 
-  requestTransfer: async (input) => {
+  const requestTransfer = async (input: NewTransfer): Promise<Transfer> => {
     const created = await operationsApi.createTransfer(input)
-    set((s) => ({ transfers: [created, ...s.transfers] }))
+    transfers.value = [created, ...transfers.value]
     return created
-  },
+  }
 
-  advanceTransfer: async (transferId, action) => {
-    const current = get().transfers.find((item) => item.id === transferId)
+  const advanceTransfer = async (transferId: string, action: 'ship' | 'receive'): Promise<Transfer | null> => {
+    const current = transfers.value.find((item) => item.id === transferId)
     if (!current) return null
     if (action === 'ship' && current.status !== '待出库') return null
     if (action === 'receive' && current.status !== '在途') return null
     const updated = await operationsApi.advanceTransfer(current, action)
-    set((s) => ({ transfers: s.transfers.map((item) => item.id === updated.id ? updated : item) }))
+    transfers.value = transfers.value.map((item) => item.id === updated.id ? updated : item)
     return updated
-  },
+  }
 
-  createStocktake: async (input) => {
+  const createStocktake = async (input: NewStocktake): Promise<Stocktake> => {
     const created = await operationsApi.createStocktake(input)
-    set((s) => ({ stocktakes: [created, ...s.stocktakes] }))
+    stocktakes.value = [created, ...stocktakes.value]
     return created
-  },
+  }
 
-  submitStocktake: async (stocktakeId, rows, reason) => {
-    const current = get().stocktakes.find((item) => item.id === stocktakeId)
+  const submitStocktake = async (stocktakeId: string, rows: StocktakeRow[], reason: string): Promise<Stocktake | null> => {
+    const current = stocktakes.value.find((item) => item.id === stocktakeId)
     if (!current) return null
     const updated = await operationsApi.submitStocktake(current, rows, reason)
-    set((s) => ({ stocktakes: s.stocktakes.map((item) => item.id === updated.id ? updated : item) }))
+    stocktakes.value = stocktakes.value.map((item) => item.id === updated.id ? updated : item)
     return updated
-  },
+  }
 
-  createAfterSale: async (input) => {
+  const createAfterSale = async (input: NewAfterSale): Promise<AfterSale> => {
     const created = await operationsApi.createAfterSale(input)
-    set((s) => ({ afterSales: [created, ...s.afterSales] }))
+    afterSales.value = [created, ...afterSales.value]
     return created
-  },
+  }
 
-  processAfterSale: async (afterSaleId) => {
-    const current = get().afterSales.find((item) => item.id === afterSaleId)
+  const processAfterSale = async (afterSaleId: string): Promise<AfterSale | null> => {
+    const current = afterSales.value.find((item) => item.id === afterSaleId)
     if (!current || current.status !== '待复检') return null
     const updated = await operationsApi.processAfterSale(current)
-    set((s) => ({
-      afterSales: s.afterSales.map((item) => item.id === updated.id ? updated : item),
-      lossLedger: updated.status === '已退款' && updated.restock === '报损'
-        ? [{
-            id: `ls${Date.now()}`,
-            time: nowHM(),
-            name: '售后商品',
-            batch: updated.order,
-            qty: 1,
-            unit: '单',
-            amount: updated.amount,
-            reason: `${updated.type}售后 · 不可售`,
-            approval: updated.no,
-          }, ...s.lossLedger]
-        : s.lossLedger,
-    }))
+    afterSales.value = afterSales.value.map((item) => item.id === updated.id ? updated : item)
+    if (updated.status === '已退款' && updated.restock === '报损') {
+      lossLedger.value = [{
+        id: `ls${Date.now()}`,
+        time: nowHM(),
+        name: '售后商品',
+        batch: updated.order,
+        qty: 1,
+        unit: '单',
+        amount: updated.amount,
+        reason: `${updated.type}售后 · 不可售`,
+        approval: updated.no,
+      }, ...lossLedger.value]
+    }
     return updated
-  },
+  }
 
-  createReservation: async (input) => {
+  const createReservation = async (input: NewReservation): Promise<Reservation> => {
     const created = await operationsApi.createReservation(input)
-    set((s) => ({ reservations: [created, ...s.reservations] }))
+    reservations.value = [created, ...reservations.value]
     return created
-  },
+  }
 
-  notifyReservation: async (reservationId) => {
-    const current = get().reservations.find((item) => item.id === reservationId)
+  const notifyReservation = async (reservationId: string): Promise<Reservation | null> => {
+    const current = reservations.value.find((item) => item.id === reservationId)
     if (!current || current.status !== '待到货') return null
     const updated = await operationsApi.markReservationReady(current)
-    set((s) => ({ reservations: s.reservations.map((item) => item.id === updated.id ? updated : item) }))
+    reservations.value = reservations.value.map((item) => item.id === updated.id ? updated : item)
     return updated
-  },
+  }
 
-  verifyReservation: async (reservationId, code) => {
-    const current = get().reservations.find((item) => item.id === reservationId)
+  const verifyReservation = async (reservationId: string, code: string): Promise<Reservation | null> => {
+    const current = reservations.value.find((item) => item.id === reservationId)
     if (!current) return null
     const updated = await operationsApi.verifyReservation(current, code)
     if (!updated) return null
-    set((s) => ({ reservations: s.reservations.map((item) => item.id === updated.id ? updated : item) }))
+    reservations.value = reservations.value.map((item) => item.id === updated.id ? updated : item)
     return updated
-  },
+  }
 
-  addInspection: async (input) => {
+  const addInspection = async (input: NewInspection): Promise<Inspection> => {
     const created = await operationsApi.addInspection(input)
-    set((s) => ({ inspections: [created, ...s.inspections] }))
+    inspections.value = [created, ...inspections.value]
     return created
-  },
+  }
 
-  renewLicense: async (licenseId, expiry, no) => {
-    const current = get().licenses.find((item) => item.id === licenseId)
+  const renewLicense = async (licenseId: string, expiry: string, no: string): Promise<License | null> => {
+    const current = licenses.value.find((item) => item.id === licenseId)
     if (!current) return null
     const updated = await operationsApi.renewLicense(current, expiry, no)
-    set((s) => ({ licenses: s.licenses.map((item) => item.id === updated.id ? updated : item) }))
+    licenses.value = licenses.value.map((item) => item.id === updated.id ? updated : item)
     return updated
-  },
+  }
 
-  closeShift: async (receiver) => {
+  const closeShift = async (receiver: string): Promise<void> => {
     await operationsApi.closeShift(receiver)
-    set({ shiftClosed: true, shiftReceiver: receiver })
-  },
-}))
+    shiftClosed.value = true
+    shiftReceiver.value = receiver
+  }
+
+  return {
+    receiving,
+    receivingLogs,
+    transfers,
+    stocktakes,
+    afterSales,
+    reservations,
+    licenses,
+    inspections,
+    lossLedger,
+    coldRecords,
+    shiftClosed,
+    shiftReceiver,
+    createReceiving,
+    confirmReceiving,
+    requestTransfer,
+    advanceTransfer,
+    createStocktake,
+    submitStocktake,
+    createAfterSale,
+    processAfterSale,
+    createReservation,
+    notifyReservation,
+    verifyReservation,
+    addInspection,
+    renewLicense,
+    closeShift,
+  }
+})
