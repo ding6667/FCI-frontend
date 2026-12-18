@@ -1,0 +1,175 @@
+@startuml fci_pur_erd
+' =====================================================================
+' FCI-PUR 采购域 ER 图（一对多双向关联）
+' 依据：fci-pur/fci-pur-core/src/main/java/entity 下的 6 个 JPA 实体
+' 关系：父端 @OneToMany(mappedBy=...)  <->  子端 @ManyToOne
+' 仅生成在 fci-pur 模块内，不涉及其他模块
+' =====================================================================
+!theme plain
+title FCI-PUR 采购域实体关系图（一对多双向关联）
+
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Microsoft YaHei"
+skinparam defaultFontSize 13
+skinparam dpi 130
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 65
+skinparam shadowing false
+skinparam ArrowColor #2563EB
+skinparam ArrowThickness 1.5
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #2563EB
+  BorderThickness 1.5
+  FontColor #1E293B
+  HeaderBackgroundColor #DBEAFE
+}
+
+entity "TSupplier\n(t_supplier)" as TSupplier {
+  * id : BIGINT <<PK>>
+  --
+  supplier_code : VARCHAR(20)
+  supplier_name : VARCHAR(100)
+  supplier_type : TINYINT
+  contact_person : VARCHAR(50)
+  contact_phone : VARCHAR(20)
+  tax_no : VARCHAR(30)
+  main_origin : VARCHAR(100)
+  credit_days : INT
+  quote_discount : DECIMAL(5,4)
+  qualification_expire_date : DATE
+  cooperation_score : DECIMAL(5,2)
+  coop_status : TINYINT
+  audit_status : TINYINT
+  remark : VARCHAR(255)
+  create_time : DATETIME
+  update_time : DATETIME
+  is_deleted : TINYINT
+}
+
+entity "TSupplierCertificate\n(t_supplier_certificate)" as TSupplierCertificate {
+  * id : BIGINT <<PK>>
+  --
+  * supplier_id : BIGINT <<FK>>
+  cert_type : VARCHAR(30)
+  cert_no : VARCHAR(80)
+  issue_org : VARCHAR(100)
+  valid_from : DATE
+  valid_to : DATE
+  file_url : VARCHAR(255)
+  verify_status : TINYINT
+  warn_days : INT
+  last_check_date : DATE
+  create_time : DATETIME
+  update_time : DATETIME
+  is_deleted : TINYINT
+}
+
+entity "TPurchaseOrder\n(t_purchase_order)" as TPurchaseOrder {
+  * id : BIGINT <<PK>>
+  --
+  po_no : VARCHAR(32)
+  * supplier_id : BIGINT <<FK>>
+  store_id : BIGINT
+  order_type : TINYINT
+  suggest_source : VARCHAR(50)
+  expect_arrive_date : DATE
+  arrive_window : VARCHAR(30)
+  total_amount : DECIMAL(10,2)
+  tax_amount : DECIMAL(10,2)
+  freight_amount : DECIMAL(10,2)
+  arrived_amount : DECIMAL(10,2)
+  credit_days : INT
+  approval_id : BIGINT
+  creator_emp_id : BIGINT
+  status : TINYINT
+  cancel_reason : VARCHAR(255)
+  create_time : DATETIME
+  update_time : DATETIME
+  is_deleted : TINYINT
+}
+
+entity "TPurchaseOrderItem\n(t_purchase_order_item)" as TPurchaseOrderItem {
+  * id : BIGINT <<PK>>
+  --
+  * po_id : BIGINT <<FK>>
+  sku_id : BIGINT
+  grade_required : VARCHAR(10)
+  purchase_qty : DECIMAL(10,3)
+  tax_price : DECIMAL(10,2)
+  no_tax_price : DECIMAL(10,2)
+  amount : DECIMAL(10,2)
+  arrived_qty : DECIMAL(10,3)
+  rejected_qty : DECIMAL(10,3)
+  last_arrive_time : DATETIME
+  create_time : DATETIME
+  update_time : DATETIME
+  is_deleted : TINYINT
+}
+
+entity "TGoodsReceipt\n(t_goods_receipt)" as TGoodsReceipt {
+  * id : BIGINT <<PK>>
+  --
+  receipt_no : VARCHAR(32)
+  o po_id : BIGINT <<FK>>
+  store_id : BIGINT
+  * supplier_id : BIGINT <<FK>>
+  arrive_time : DATETIME
+  vehicle_no : VARCHAR(20)
+  cold_chain_temp : DECIMAL(5,2)
+  total_gross_weight : DECIMAL(10,3)
+  total_tare_weight : DECIMAL(10,3)
+  total_net_weight : DECIMAL(10,3)
+  total_amount : DECIMAL(10,2)
+  cert_check_status : TINYINT
+  status : TINYINT
+  reject_reason : VARCHAR(255)
+  operator_emp_id : BIGINT
+  approver_emp_id : BIGINT
+  create_time : DATETIME
+  update_time : DATETIME
+  is_deleted : TINYINT
+}
+
+entity "TReceiptItem\n(t_receipt_item)" as TReceiptItem {
+  * id : BIGINT <<PK>>
+  --
+  * receipt_id : BIGINT <<FK>>
+  sku_id : BIGINT
+  grade : VARCHAR(10)
+  gross_weight : DECIMAL(10,3)
+  tare_weight : DECIMAL(10,3)
+  net_weight : DECIMAL(10,3)
+  deduction_weight : DECIMAL(10,3)
+  qualified_ratio : DECIMAL(5,4)
+  unit_price : DECIMAL(10,2)
+  amount : DECIMAL(10,2)
+  batch_id : BIGINT
+  reject_weight : DECIMAL(10,3)
+  issue_type : VARCHAR(30)
+  create_time : DATETIME
+  update_time : DATETIME
+  is_deleted : TINYINT
+}
+
+' ===== 一对多双向关联（父 1 : N 子），线上标注外键 =====
+TSupplier ||--o{ TSupplierCertificate : "supplier_id   1 : N\n@OneToMany <-> @ManyToOne"
+TSupplier ||--o{ TPurchaseOrder : "supplier_id   1 : N\n@OneToMany <-> @ManyToOne"
+TSupplier ||--o{ TGoodsReceipt : "supplier_id   1 : N\n@OneToMany <-> @ManyToOne"
+TPurchaseOrder ||--o{ TPurchaseOrderItem : "po_id   1 : N\n@OneToMany <-> @ManyToOne"
+TPurchaseOrder |o--o{ TGoodsReceipt : "po_id   0..1 : N\n@OneToMany <-> @ManyToOne"
+TGoodsReceipt ||--o{ TReceiptItem : "receipt_id   1 : N\n@OneToMany <-> @ManyToOne"
+
+legend right
+  |= 符号 |= 含义 |
+  | ||--o{ | 一对多（父 1 : 子 0..N） |
+  | |o--o{ | 可空的一对多（父 0..1 : 子 0..N） |
+  | <<PK>> | 主键 |
+  | <<FK>> | 外键 |
+  | * | NOT NULL |
+  | o | 可空 |
+  <b>双向关联</b>：父端 @OneToMany(mappedBy) 与子端 @ManyToOne 成对出现
+endlegend
+
+@enduml

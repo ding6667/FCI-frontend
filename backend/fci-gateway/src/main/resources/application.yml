@@ -1,0 +1,69 @@
+server:
+  port: 9999
+
+spring:
+  application:
+    name: fci-gateway
+  cloud:
+    nacos:
+      server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+      discovery:
+        namespace: ${NACOS_NAMESPACE:fci-dev}
+        group: ${NACOS_GROUP:DEFAULT_GROUP}
+    gateway:
+      routes:
+        - id: fci-auth
+          uri: lb://fci-auth
+          predicates:
+            - Path=/auth/**
+        - id: fci-employee
+          uri: lb://fci-employee
+          predicates:
+            - Path=/api/employee/**
+          filters:
+            - StripPrefix=2
+        - id: fci-store-test
+          uri: lb://fci-store
+          predicates:
+            - Path=/test/**
+        - id: swagger-auth-docs
+          uri: lb://fci-auth
+          predicates:
+            - Path=/swagger/auth/v3/api-docs
+          filters:
+            - StripPrefix=2
+        - id: swagger-employee-docs
+          uri: lb://fci-employee
+          predicates:
+            - Path=/swagger/employee/v3/api-docs
+          filters:
+            - StripPrefix=2
+  config:
+    import: optional:nacos:${spring.application.name}.yaml
+  autoconfigure:
+    # 网关不需要 Redis，只依赖 fci-security 的 JWT 校验能力。
+    exclude: org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+
+fci:
+  jwt:
+    public-key-path: ${FCI_JWT_PUBLIC_KEY:./keys/jwt-public.pem}
+  gateway:
+    whitelist: /auth/**,/swagger/**,/swagger-ui/**,/swagger-ui.html,/v3/api-docs/**,/test/**
+
+springdoc:
+  swagger-ui:
+    disable-swagger-default-url: true
+    urls:
+      - name: fci-auth 认证服务
+        url: /swagger/auth/v3/api-docs
+      - name: fci-employee 员工服务
+        url: /swagger/employee/v3/api-docs
+
+management:
+  health:
+    redis:
+      enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus

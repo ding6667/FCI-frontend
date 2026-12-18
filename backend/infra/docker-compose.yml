@@ -1,0 +1,203 @@
+# 一键启动：nacos + mysql + redis + 三个业务服务（fci-employee/auth/gateway）。
+# 网络：nacos-net 由本 compose 创建（显式命名，业务服务用容器名互访）。
+# 用法：cd infra && docker compose up -d --build
+#       只起中间件供本地开发：docker compose up -d mysql-shared redis-shared nacos-standalone nacos-init
+name: fci
+
+services:
+  # ---------- 中间件 ----------
+
+  mysql-shared:
+    image: mysql:8.0
+    container_name: mysql-shared
+    environment:
+      MYSQL_ROOT_PASSWORD: "123456"
+      MYSQL_DATABASE: fci_employee   # fci_employee.sql 内只有 USE，需预建该库
+    ports:
+      - "3306:3306"
+    volumes:
+      # 只挂载全量初始化脚本（fci_employee.sql 已含 V2/V3 内容，勿挂 V2/V3 补丁以免重复执行）
+      - ./sql/fci_employee.sql:/docker-entrypoint-initdb.d/01-fci_employee.sql:ro
+      - ./sql/fci_stk.sql:/docker-entrypoint-initdb.d/02-fci_stk.sql:ro
+      - mysql-data:/var/lib/mysql
+    networks:
+      - nacos-net
+    healthcheck:
+      # 直接验证 fci_employee 种子表存在，避免 initdb 期间临时 mysqld 误报 healthy
+      test: ["CMD-SHELL", "mysql -uroot -p123456 -e 'SELECT 1 FROM fci_employee.t_permission LIMIT 1' >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    restart: unless-stopped
+
+  redis-shared:
+    image: redis:7-alpine
+    container_name: redis-shared
+    command: ["redis-server", "--requirepass", "123456"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - nacos-net
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=123456 redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  nacos-standalone:
+    image: nacos/nacos-server:v2.3.2
+    container_name: nacos-standalone
+    environment:
+      MODE: standalone
+      NACOS_AUTH_ENABLE: "false"
+      JVM_XMS: 256m
+      JVM_XMX: 512m
+    ports:
+      - "8848:8848"
+      - "9848:9848"   # v2 gRPC 端口，客户端必须可达
+    volumes:
+      - nacos-data:/home/nacos/data
+      - nacos-logs:/home/nacos/logs
+    networks:
+      - nacos-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8848/nacos/v1/console/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    restart: unless-stopped
+
+  # nacos 就绪后自动创建 fci-dev 命名空间（幂等：已存在仅返回错误信息）
+  nacos-init:
+    image: curlimages/curl:8.6.0
+    container_name: nacos-init
+    depends_on:
+      nacos-standalone:
+        condition: service_healthy
+    entrypoint: ["sh", "-c", "curl -sS -X POST 'http://nacos-standalone:8848/nacos/v1/console/namespaces' -d 'customNamespaceId=fci-dev&namespaceName=fci-dev&namespaceDesc=fci-dev' && echo 'namespace fci-dev ready'"]
+    networks:
+      - nacos-net
+    restart: "no"
+
+  # ---------- 业务服务 ----------
+
+  fci-employee:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      args:
+        JAR_FILE: fci-employee/target/fci-employee.jar
+    image: fci-employee:latest
+    container_name: fci-employee
+    environment:
+      NACOS_ADDR: nacos-standalone:8848
+      NACOS_NAMESPACE: fci-dev
+      MYSQL_ADDR: mysql-shared:3306
+      MYSQL_USER: root
+      MYSQL_PASSWORD: "123456"
+      REDIS_ADDR: redis-shared
+      REDIS_PASSWORD: "123456"
+      FCI_INNER_SECRET: ${FCI_INNER_SECRET:-fci-inner-secret-please-change}
+    ports:
+      - "9100:9100"
+    depends_on:
+      mysql-shared:
+        condition: service_healthy
+      redis-shared:
+        condition: service_healthy
+      nacos-standalone:
+        condition: service_healthy
+    networks:
+      - nacos-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9100/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    restart: unless-stopped
+
+  fci-auth:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      args:
+        JAR_FILE: fci-auth/target/fci-auth.jar
+    image: fci-auth:latest
+    container_name: fci-auth
+    environment:
+      NACOS_ADDR: nacos-standalone:8848
+      NACOS_NAMESPACE: fci-dev
+      REDIS_ADDR: redis-shared
+      REDIS_PASSWORD: "123456"
+      EMPLOYEE_URL: http://fci-employee:9100
+      FCI_KEY_DIR: /app/keys
+      FCI_INNER_SECRET: ${FCI_INNER_SECRET:-fci-inner-secret-please-change}
+    ports:
+      - "9000:9000"
+    volumes:
+      # auth 负责首次生成密钥对，gateway 只读复用同一卷
+      - ./keys:/app/keys
+    depends_on:
+      fci-employee:
+        condition: service_healthy
+      redis-shared:
+        condition: service_healthy
+      nacos-standalone:
+        condition: service_healthy
+    networks:
+      - nacos-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    restart: unless-stopped
+
+  fci-gateway:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      args:
+        JAR_FILE: fci-gateway/target/fci-gateway.jar
+    image: fci-gateway:latest
+    container_name: fci-gateway
+    environment:
+      NACOS_ADDR: nacos-standalone:8848
+      NACOS_NAMESPACE: fci-dev
+      FCI_KEY_DIR: /app/keys
+      FCI_JWT_PUBLIC_KEY: /app/keys/jwt-public.pem
+    ports:
+      - "9999:9999"
+    volumes:
+      - ./keys:/app/keys:ro
+    depends_on:
+      fci-auth:
+        condition: service_healthy
+      nacos-standalone:
+        condition: service_healthy
+    networks:
+      - nacos-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9999/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    restart: unless-stopped
+
+networks:
+  nacos-net:
+    name: nacos-net
+
+volumes:
+  mysql-data:
+  redis-data:
+  nacos-data:
+  nacos-logs:

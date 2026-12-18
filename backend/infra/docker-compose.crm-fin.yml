@@ -1,0 +1,90 @@
+# CRM / FIN 叠加编排：与 infra/docker-compose.yml 组合使用，不改动团队基础文件。
+# 用法（在 infra/ 目录执行）：
+#   docker compose -f docker-compose.yml -f docker-compose.crm-fin.yml up -d --build \
+#     mysql-shared redis-shared nacos-standalone nacos-init fci-crm fci-fin
+# 说明：
+#   * mysql-shared 宿主端口改为 3307（3306 常被本机 MySQL 占用），容器间仍用 mysql-shared:3306；
+#   * MySQL 数据卷首次初始化时，在 01/02 之后追加执行 CRM/FIN 调整版 DDL
+#     （docs/ddl 下，均含 CREATE DATABASE IF NOT EXISTS，可重复导入）；
+#   * 两个服务与团队服务共用 nacos-net，可被 fci-gateway 按服务名发现。
+name: fci
+
+services:
+  mysql-shared:
+    ports: !override
+      - "3307:3306"
+    volumes:
+      - ../fci-crm/docs/ddl/fci_crm.sql:/docker-entrypoint-initdb.d/03-fci_crm.sql:ro
+      - ../fci-fin/docs/ddl/fci_fin.sql:/docker-entrypoint-initdb.d/04-fci_fin.sql:ro
+
+  fci-crm:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      args:
+        JAR_FILE: fci-crm/target/fci-crm.jar
+    image: fci-crm:latest
+    container_name: fci-crm
+    environment:
+      NACOS_ADDR: nacos-standalone:8848
+      NACOS_NAMESPACE: fci-dev
+      MYSQL_ADDR: mysql-shared:3306
+      MYSQL_USER: root
+      MYSQL_PASSWORD: "123456"
+      REDIS_ADDR: redis-shared
+      REDIS_PASSWORD: "123456"
+      FCI_INNER_SECRET: ${FCI_INNER_SECRET:-fci-inner-secret-please-change}
+    ports:
+      - "9101:9101"
+    depends_on:
+      mysql-shared:
+        condition: service_healthy
+      redis-shared:
+        condition: service_healthy
+      nacos-standalone:
+        condition: service_healthy
+    networks:
+      - nacos-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9101/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    restart: unless-stopped
+
+  fci-fin:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      args:
+        JAR_FILE: fci-fin/target/fci-fin.jar
+    image: fci-fin:latest
+    container_name: fci-fin
+    environment:
+      NACOS_ADDR: nacos-standalone:8848
+      NACOS_NAMESPACE: fci-dev
+      MYSQL_ADDR: mysql-shared:3306
+      MYSQL_USER: root
+      MYSQL_PASSWORD: "123456"
+      REDIS_ADDR: redis-shared
+      REDIS_PASSWORD: "123456"
+      FCI_INNER_SECRET: ${FCI_INNER_SECRET:-fci-inner-secret-please-change}
+    ports:
+      - "9102:9102"
+    depends_on:
+      mysql-shared:
+        condition: service_healthy
+      redis-shared:
+        condition: service_healthy
+      nacos-standalone:
+        condition: service_healthy
+    networks:
+      - nacos-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9102/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    restart: unless-stopped
