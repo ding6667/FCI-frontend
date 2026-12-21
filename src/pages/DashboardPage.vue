@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { CountUp } from '@/components/Feedback.vue'
 import Icon from '@/components/Icon.vue'
@@ -7,10 +7,38 @@ import { tint } from '@/lib/catalog'
 import { fmtDateCN, money } from '@/lib/format'
 import { useAppStore } from '@/store/useAppStore'
 import { useNow } from '@/hooks/useNow'
+import { biDashboard, queryMetric } from '@/api/biz/fin'
+import { IS_API_MODE } from '@/api/env'
 
 const router = useRouter()
 const now = useNow(30_000)
 const store = useAppStore()
+
+type DashRec = Record<string, unknown>
+const dash = ref<DashRec>({})
+const dashError = ref('')
+const metricVal = ref<unknown>(null)
+const todayDate = () => { const d = new Date(); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` }
+const loadDashboard = async () => {
+  if (!IS_API_MODE) return
+  dashError.value = ''
+  try {
+    const sid = Number(store.currentStoreId) || 1
+    dash.value = ((await biDashboard({ statDate: todayDate(), storeId: sid })) as DashRec) ?? {}
+    try { metricVal.value = await queryMetric('BI001', { dateFrom: todayDate(), dateTo: todayDate(), storeId: sid }) } catch { /* 指标可选，失败不阻断看板 */ }
+  } catch (e) {
+    dash.value = {}
+    dashError.value = (e as Error).message
+    store.showToast(`看板数据加载失败：${dashError.value}`, true)
+  }
+}
+onMounted(loadDashboard)
+const saleAmount = computed(() => Number(dash.value.saleAmount || 0))
+const orderCount = computed(() => Number(dash.value.orderCount || 0))
+const avgTicket = computed(() => (orderCount.value ? saleAmount.value / orderCount.value : 0))
+const wasteAmount = computed(() => Number(dash.value.wasteAmount || 0))
+const wasteRate = computed(() => (saleAmount.value ? (wasteAmount.value / saleAmount.value) * 100 : 0))
+const memberRatio = computed(() => Number(dash.value.memberOrderRatio || 0))
 
 const pendingExpiry = computed(() => store.batches.filter((b) => b.status === '待处置'))
 const inFlight = computed(() => store.orders.filter((o) => o.status !== '已完成'))
@@ -57,8 +85,11 @@ const channelCls = (channel: string) => (channel === '美团' ? 'mt' : channel =
       </div>
     </div>
 
+    <div v-if="dashError" class="notice amber" style="margin-bottom:10px"><Icon name="i-warn" /><span>看板数据加载失败，已展示兜底：{{ dashError }}</span></div>
+
     <!-- 工作台下的四个作业系统入口：与侧栏「工作台」展开的二级项一一对应 -->
     <div class="subsys-row" aria-label="工作台二级系统">
+
       <div class="subsys-lead">
         <b>SUBSYSTEMS</b>
         <span>工作台二级</span>
@@ -113,9 +144,9 @@ const channelCls = (channel: string) => (channel === '美团' ? 'mt' : channel =
         </div>
         <div class="kpi-value">
           <small>¥</small>
-          <span><CountUp :value="12486.5" :decimals="2" /></span>
+          <span><CountUp :value="saleAmount" :decimals="2" /></span>
         </div>
-        <div class="kpi-foot"><span class="delta">↑ 12.4%</span> 较昨日同期</div>
+        <div class="kpi-foot"><span class="delta">BI</span> fin/bi/dashboard 实时</div>
         <svg class="kpi-spark" viewBox="0 0 72 26">
           <polyline points="0,20 10,17 20,18 30,12 40,14 50,8 61,10 72,3" fill="none" stroke="#2F6B49" stroke-width="1.6" stroke-linecap="round" />
         </svg>
@@ -126,10 +157,10 @@ const channelCls = (channel: string) => (channel === '美团' ? 'mt' : channel =
           <Icon name="i-receipt" />
         </div>
         <div class="kpi-value">
-          <span><CountUp :value="186" /></span>
+          <span><CountUp :value="orderCount" /></span>
           <span class="unit">单</span>
         </div>
-        <div class="kpi-foot"><span class="delta">↑ 8 单</span> 线上 62 · 线下 124</div>
+        <div class="kpi-foot"><span class="delta">会员占比</span> {{ memberRatio.toFixed(0) }}%</div>
         <svg class="kpi-spark" viewBox="0 0 72 26">
           <polyline points="0,18 10,19 20,13 30,15 40,10 50,12 61,7 72,8" fill="none" stroke="#E1591F" stroke-width="1.6" stroke-linecap="round" />
         </svg>
@@ -141,9 +172,9 @@ const channelCls = (channel: string) => (channel === '美团' ? 'mt' : channel =
         </div>
         <div class="kpi-value">
           <small>¥</small>
-          <span><CountUp :value="67.13" :decimals="2" /></span>
+          <span><CountUp :value="avgTicket" :decimals="2" /></span>
         </div>
-        <div class="kpi-foot"><span class="delta">↑ ¥3.20</span> 会员单占比 46%</div>
+        <div class="kpi-foot"><span class="delta">客单价</span> 会员单占比 {{ memberRatio.toFixed(1) }}%</div>
         <svg class="kpi-spark" viewBox="0 0 72 26">
           <polyline points="0,16 10,12 20,15 30,9 40,13 50,7 61,9 72,5" fill="none" stroke="#D69B22" stroke-width="1.6" stroke-linecap="round" />
         </svg>
@@ -154,10 +185,10 @@ const channelCls = (channel: string) => (channel === '美团' ? 'mt' : channel =
           <Icon name="i-expiry" />
         </div>
         <div class="kpi-value">
-          <span><CountUp :value="3.8" :decimals="1" /></span>
+          <span><CountUp :value="wasteRate" :decimals="1" /></span>
           <span class="unit">%</span>
         </div>
-        <div class="kpi-foot"><span class="delta">↓ 0.6%</span> 低于目标 5.0%</div>
+        <div class="kpi-foot"><span class="delta">损耗额</span> ¥{{ wasteAmount.toFixed(2) }}</div>
         <svg class="kpi-spark" viewBox="0 0 72 26">
           <polyline points="0,7 10,8 20,6 30,12 40,10 50,14 61,15 72,17" fill="none" stroke="#1B2A20" stroke-width="1.6" stroke-linecap="round" />
         </svg>

@@ -75,7 +75,8 @@ const confirmAdvance = () => {
   store.advanceOrder(no)
 }
 
-const refreshTasks = () => {
+const refreshTasks = async () => {
+  await store.reloadOrders()
   store.showToast(`拣货任务已刷新：${pendingPick.value} 单待拣货，最早承诺 ${earliestPromise.value}`)
 }
 </script>

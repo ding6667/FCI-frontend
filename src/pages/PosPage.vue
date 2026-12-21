@@ -1,16 +1,14 @@
 <script setup lang="ts">
 import { ref, computed, nextTick, onMounted, onUnmounted, watch } from 'vue'
 import Icon from '@/components/Icon.vue'
-import { PRODUCTS } from '@/data/mock'
 import ProductGrid from '@/features/pos/ProductGrid.vue'
 import TicketPanel from '@/features/pos/TicketPanel.vue'
 import WeighCard from '@/features/pos/WeighCard.vue'
 import { productById } from '@/lib/pricing'
 import { useAppStore } from '@/store/useAppStore'
 
-const CATEGORIES = ['全部', ...Array.from(new Set(PRODUCTS.map((p) => p.cat)))]
-
 const store = useAppStore()
+const CATEGORIES = computed(() => ['全部', ...Array.from(new Set(store.products.map((p) => p.cat)))])
 const searchRef = ref<HTMLInputElement | null>(null)
 const weighRef = ref<InstanceType<typeof WeighCard> | null>(null)
 const searchText = ref('')
@@ -82,7 +80,7 @@ const onSearchInput = (e: Event) => {
 const searchMatches = computed(() => {
   const kw = searchText.value.trim().toLowerCase()
   if (!kw) return []
-  return PRODUCTS.filter(
+  return store.products.filter(
     (p) => p.barcode === kw || p.pinyin.includes(kw) || p.name.toLowerCase().includes(kw),
   )
 })
@@ -91,7 +89,7 @@ const searchMatches = computed(() => {
 const onSearchEnter = () => {
   const kw = searchText.value.trim()
   if (!kw) return
-  const exact = PRODUCTS.find((p) => p.barcode === kw)
+  const exact = store.products.find((p) => p.barcode === kw)
   const target = exact ?? (searchMatches.value.length === 1 ? searchMatches.value[0] : null)
   if (!target) {
     store.showToast(

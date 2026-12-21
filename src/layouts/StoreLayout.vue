@@ -53,6 +53,17 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    id: 'manage',
+    label: '经营管理',
+    icon: 'i-box',
+    children: [
+      { path: '/app/manage/products', label: '商品维护', icon: 'i-box', perm: 'art:product:view' },
+      { path: '/app/manage/marketing', label: '营销管理', icon: 'i-tag', perm: 'crm:coupon:view' },
+      { path: '/app/manage/purchase', label: '采购管理', icon: 'i-stock', perm: 'pur:po:view' },
+      { path: '/app/manage/bi', label: '经营看板', icon: 'i-dash', perm: 'fin:bi:view' },
+    ],
+  },
+  {
     id: 'approval',
     label: '审批中心',
     icon: 'i-shield',
@@ -73,6 +84,10 @@ export const PAGE_TITLE: Record<string, string> = {
   '/app/orders': '订单履约',
   '/app/inventory': '库存批次',
   '/app/members': '会员',
+  '/app/manage/products': '商品维护',
+  '/app/manage/marketing': '营销管理',
+  '/app/manage/purchase': '采购管理',
+  '/app/manage/bi': '经营看板',
   '/app/admin/approvals': '审批中心',
   '/app/admin/employees': '员工管理',
   '/app/admin/roles': '角色授权',

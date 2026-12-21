@@ -7,11 +7,10 @@ import { BatchTraceModal, ReplenishModal } from '@/features/inventory/modals.vue
 import { IssueCouponModal, MemberDetailModal, MemberRegisterModal } from '@/features/members/modals.vue'
 import { OrderDetailModal, PickModal } from '@/features/orders/modals.vue'
 import { CashModal, CouponPickerModal, MemberPickerModal, ReceiptModal, ScanModal } from '@/features/pos/modals.vue'
-import * as ShiftModalModule from '@/features/shift/ShiftModal.vue'
 import { useAppStore } from '@/store/useAppStore'
 
-// 源以命名导出提供 ShiftModal；兼容 SFC 的默认/命名两种导出形态
-const ShiftModal = (ShiftModalModule as { ShiftModal?: unknown; default?: unknown }).ShiftModal ?? ShiftModalModule.default
+// ShiftModal.vue 为 <script setup>，仅默认导出组件
+import ShiftModal from '@/features/shift/ShiftModal.vue'
 
 /** 全局弹窗宿主：由 store 中的判别联合驱动，替代原型的 openModal(html) */
 export default defineComponent({

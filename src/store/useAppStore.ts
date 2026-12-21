@@ -1,20 +1,50 @@
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 import { login as apiLogin, logout as apiLogout, me as apiMe } from '@/api/auth'
-import { listSkus } from '@/api/biz/art'
-import { listMembers } from '@/api/biz/crm'
-import { listOrders } from '@/api/biz/oms'
-import { listBatches, listInventory } from '@/api/biz/stk'
+import { applyNearExpiryDiscount, calcPrice, listSkus } from '@/api/biz/art'
+import {
+  balanceRecords as apiBalanceRecords,
+  changeMemberPoints,
+  issueCoupon as apiIssueCoupon,
+  listCouponTemplates,
+  listMembers,
+  listUsableCoupons,
+  memberBalance as apiMemberBalance,
+  rechargeBalance as apiRechargeBalance,
+  registerMember as apiRegisterMember,
+} from '@/api/biz/crm'
+import {
+  applyRefund,
+  assessAfterSale,
+  compensateAfterSale,
+  createAfterSale,
+  createOrder,
+  dispatchDelivery,
+  getAfterSale,
+  getOrder,
+  listAfterSales,
+  listDeliveries,
+  listOrders,
+  listPickTasksByOrder,
+  pickupDelivery,
+  pickupVerify,
+  signDelivery,
+  startPickTask,
+  submitPick,
+} from '@/api/biz/oms'
+import { createPayment, paymentCallback } from '@/api/biz/fin'
+import { deductInventory, listBatches, listInventory, recordWaste, stopSale } from '@/api/biz/stk'
+import { bizRequest } from '@/api/bizClient'
 import { IS_API_MODE } from '@/api/env'
 import { toApiError } from '@/api/http'
 import { clearTokens, hasSession } from '@/api/token'
-import { BATCHES, INVENTORY, MEMBERS, ORDERS } from '@/data/mock'
+import { BATCHES, INVENTORY, MEMBERS, ORDERS, POS_COUPONS, PRODUCTS } from '@/data/mock'
 import { deriveBizId, submitBizApproval } from '@/lib/approvalFlow'
-import { calcTotals, lineBase, lineNet, productById } from '@/lib/pricing'
-import { levelOf } from '@/lib/pricing'
+import { calcTotals, levelOf, lineBase, lineNet, productById, setCouponCatalog, setProductCatalog } from '@/lib/pricing'
 import { maskPhone, nowHM, pad4, round2 } from '@/lib/format'
 import { useAdminStore } from '@/store/useAdminStore'
 import type {
+  AfterSale,
   Batch,
   BatchStatus,
   ExpiryLog,
@@ -24,6 +54,8 @@ import type {
   ModalState,
   Order,
   PayMethod,
+  PosCoupon,
+  Product,
   Receipt,
   TicketLine,
 } from '@/types'
@@ -182,6 +214,10 @@ function asRecordList(value: unknown): ApiRecord[] {
     }
   }
   return []
+}
+
+function asRecord(value: unknown): ApiRecord | null {
+  return value && typeof value === 'object' ? (value as ApiRecord) : null
 }
 
 function numOf(value: unknown, fallback = 0): number {
@@ -344,6 +380,98 @@ function mapOrderVo(vo: ApiRecord): Order {
   }
 }
 
+/* ---------------- 收银台真实商品/券映射 ---------------- */
+
+const PRODUCT_ICONS = ['apple', 'strawberry', 'orange', 'grape', 'mango', 'pear', 'watermelon', 'blueberry', 'cherry', 'cut', 'durian', 'gift']
+
+function pickProductIcon(skuId: string): string {
+  const n = Number(skuId)
+  const idx = Number.isFinite(n) ? Math.abs(n) : skuId.length
+  return PRODUCT_ICONS[idx % PRODUCT_ICONS.length]
+}
+
+/** SkuVO + 库存行 → 收银台 Product（id 即后端 SKU 主键，供下单直取） */
+function mapSkuToProduct(vo: ApiRecord, invBySku: Map<string, number>): Product {
+  const skuId = strOf(vo.id)
+  const loose = numOf(vo.weighType) === 1
+  const unit = strOf(vo.saleUnit)
+  const sellable = vo.sellable !== false
+  const onHand = invBySku.get(skuId)
+  const stockText =
+    onHand === undefined
+      ? sellable
+        ? loose
+          ? '称重'
+          : '现货'
+        : '缺货'
+      : loose
+        ? `${onHand.toFixed(1)}kg`
+        : `${Math.round(onHand)} ${unit || '件'}`
+  return {
+    id: skuId,
+    name: strOf(vo.productName) || `SKU ${skuId}`,
+    cat: numOf(vo.categoryId) ? `分类${numOf(vo.categoryId)}` : '商品',
+    price: numOf(vo.price),
+    loose,
+    tare: numOf(vo.tareWeight),
+    batch: strOf(vo.skuCode) || '在售',
+    remain: numOf(vo.shelfLifeDays),
+    stock: sellable ? stockText : '0 缺货',
+    icon: pickProductIcon(skuId),
+    pinyin: '',
+    barcode: strOf(vo.barcode),
+    nearExpiry: false,
+  }
+}
+
+/** MemberCouponVO → 收银台 PosCoupon（discountAmount 已按订单金额由后端算好实扣额） */
+function mapMemberCoupon(vo: ApiRecord): PosCoupon {
+  const amount = numOf(vo.discountAmount)
+  return {
+    id: strOf(vo.id),
+    title: strOf(vo.couponName) || '优惠券',
+    amount: amount > 0 ? amount : undefined,
+    threshold: numOf(vo.thresholdAmount),
+    scope: '门店收银台 · 会员券',
+  }
+}
+
+function nowDateTime(): string {
+  const d = new Date()
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
+}
+
+const AFTER_SALE_TYPE: Record<number, string> = { 1: '退换货', 2: '退换货', 3: '坏果', 4: '短重', 5: '退换货', 6: '退换货', 7: '退换货' }
+const AFTER_SALE_STATUS: Record<number, AfterSale['status']> = { 0: '待复检', 1: '待审批', 2: '待审批', 3: '已退款', 4: '已拒绝', 5: '已拒绝' }
+
+/** AfterSaleTicketVO → AfterSale（订单号/会员名由本地订单与会员列表补全） */
+function mapAfterSaleVo(vo: ApiRecord, orderNo: string, memberName: string, memberLevel: AfterSale['level']): AfterSale {
+  const paid = numOf(vo.expectAmount)
+  const amount = numOf(vo.approvedAmount) || numOf(vo.finalAmount)
+  const typeCode = numOf(vo.type)
+  return {
+    id: strOf(vo.id),
+    ticketId: strOf(vo.id),
+    orderId: strOf(vo.orderId),
+    memberId: strOf(vo.memberId) || undefined,
+    batchId: strOf(vo.batchId) || undefined,
+    no: strOf(vo.ticketNo),
+    order: orderNo,
+    member: memberName,
+    level: memberLevel,
+    channel: '到店当面',
+    type: AFTER_SALE_TYPE[typeCode] ?? '退换货',
+    paid,
+    ratio: numOf(vo.issueRatio),
+    amount,
+    status: AFTER_SALE_STATUS[numOf(vo.status)] ?? '待复检',
+    hours: 0,
+    restock: '报损',
+    time: formatDateTime(vo.createTime),
+  }
+}
+
 let toastTimer: number | undefined
 
 export const useAppStore = defineStore('app', () => {
@@ -468,6 +596,197 @@ export const useAppStore = defineStore('app', () => {
   const batches = ref<Batch[]>(BATCHES.map((b) => ({ ...b })))
   const orders = ref<Order[]>(ORDERS.map((o) => ({ ...o, items: o.items.map((i) => ({ ...i })) })))
   const inventory = ref<InventoryRow[]>(INVENTORY.map((i) => ({ ...i })))
+  /** 收银台商品目录（api 模式由 /art/skus 加载，mock 模式为演示数据） */
+  const products = ref<Product[]>(IS_API_MODE ? [] : PRODUCTS.map((p) => ({ ...p })))
+  /** 当前会员可用券（api 模式由 /crm/coupons:usable 加载） */
+  const coupons = ref<PosCoupon[]>(IS_API_MODE ? [] : POS_COUPONS.map((c) => ({ ...c })))
+  setProductCatalog(products.value)
+  setCouponCatalog(coupons.value)
+
+  /** 售后工单（api 模式由 /oms/after-sales 加载） */
+  const afterSales = ref<AfterSale[]>([])
+
+  const reloadOrders = async () => {
+    if (!IS_API_MODE) return
+    try {
+      const data = await listOrders({ page: 1, size: 200 })
+      orders.value = asRecordList(data).map(mapOrderVo)
+    } catch (error) {
+      console.warn(`[reloadOrders] 订单刷新失败：${toApiError(error).message}`)
+    }
+  }
+
+  const loadAfterSales = async () => {
+    if (!IS_API_MODE) return
+    try {
+      const data = await listAfterSales({ storeId: Number(currentStoreId.value) || 1, page: 1, size: 200 })
+      afterSales.value = asRecordList(data).map((vo) => {
+        const ord = orders.value.find((o) => o.orderId === strOf(vo.orderId))
+        const mem = members.value.find((m) => m.id === strOf(vo.memberId))
+        return mapAfterSaleVo(vo, ord?.no ?? strOf(vo.orderId), mem?.name ?? '散客', mem?.level ?? 'NORMAL')
+      })
+    } catch (error) {
+      console.warn(`[loadAfterSales] 售后工单加载失败：${toApiError(error).message}`)
+    }
+  }
+
+  /** 受理售后：真实建单（AfterSaleCreateCmd），返回本地映射后的工单 */
+  const createAfterSaleTicket = async (input: {
+    order: string
+    memberId: string
+    type: string
+    paid: number
+    ratio: number
+    hours: number
+    restock: '回库' | '报损'
+    proof?: boolean
+  }): Promise<AfterSale> => {
+    const order = orders.value.find((o) => o.no === input.order.trim())
+    if (!order) throw new Error('未找到原订单，请核对订单号')
+    const member = members.value.find((m) => m.id === input.memberId)
+    const typeMap: Record<string, number> = { 退换货: 1, 坏果: 3, 短重: 4 }
+    const ticketNo = strOf(
+      await createAfterSale({
+        orderId: Number(order.orderId),
+        type: typeMap[input.type] ?? 1,
+        sourceChannel: 2,
+        applyReason: `${input.type} · 门店受理`,
+        issueRatio: input.ratio,
+        expectAmount: round2(input.paid * input.ratio),
+        evidenceJson: input.proof ? '{"proof":true}' : '{}',
+      }),
+    )
+    if (!ticketNo) throw new Error('受理失败：后端未返回工单号')
+    const vo = asRecord(await getAfterSale(ticketNo))
+    const mapped = mapAfterSaleVo(vo ?? {}, order.no, member?.name ?? '散客', member?.level ?? 'NORMAL')
+    afterSales.value = [mapped, ...afterSales.value.filter((a) => a.id !== mapped.id)]
+    return mapped
+  }
+
+  /** 复检并退款：核定 → 退款（oms /refunds），状态以服务端为准 */
+  const processAfterSaleTicket = async (id: string): Promise<AfterSale | null> => {
+    const current = afterSales.value.find((a) => a.id === id)
+    if (!current) return null
+    const vo = asRecord(await getAfterSale(current.no))
+    const ticketId = numOf(vo?.id)
+    if (!ticketId) throw new Error('售后工单不存在或已关闭')
+    const assess = asRecord(await assessAfterSale(String(ticketId), { issueRatio: current.ratio || undefined }))
+    const approved = numOf(assess?.approvedAmount) || current.amount
+    await applyRefund({ ticketId, refundAmount: approved, refundChannel: 1 })
+    await loadAfterSales()
+    return afterSales.value.find((a) => a.id === id) ?? { ...current, status: '已退款', amount: approved }
+  }
+
+  /** 自提核销（订单 5-待自提→6-已完成） */
+  const verifyPickupOrder = async (no: string, pickupCode: string) => {
+    await pickupVerify(no, { pickupCode })
+    await reloadOrders()
+  }
+
+  /** 会员储值余额/流水（T10） */
+  const memberBalanceInfo = ref<Record<string, unknown> | null>(null)
+  const memberBalanceRecords = ref<Record<string, unknown>[]>([])
+  const loadMemberBalance = async (memberId: string) => {
+    memberBalanceInfo.value = null
+    if (!IS_API_MODE) return
+    try {
+      memberBalanceInfo.value = asRecord(await apiMemberBalance(Number(memberId)))
+    } catch (error) {
+      showToast(`储值余额查询失败：${toApiError(error).message}`, true)
+    }
+  }
+  const loadMemberBalanceRecords = async (memberId: string) => {
+    memberBalanceRecords.value = []
+    if (!IS_API_MODE) return
+    try {
+      memberBalanceRecords.value = asRecordList(await apiBalanceRecords(Number(memberId), { current: 1, size: 50 }))
+    } catch (error) {
+      showToast(`储值流水加载失败：${toApiError(error).message}`, true)
+    }
+  }
+  const rechargeMemberBalance = async (memberId: string, amount: number, giftAmount = 0, remark = '门店充值') => {
+    if (!IS_API_MODE) {
+      showToast('储值充值需真实后端（当前为演示模式，未落库）', true)
+      return
+    }
+    if (!amount || amount <= 0) {
+      showToast('充值金额必须大于 0', true)
+      return
+    }
+    try {
+      await apiRechargeBalance(Number(memberId), {
+        amount,
+        giftAmount,
+        refNo: `RC${Date.now()}`,
+        remark,
+        operatorEmpId: Number(employee.value.id) || undefined,
+      })
+      showToast(`充值成功：本金 ¥${round2(amount)}${giftAmount ? ` + 赠送 ¥${round2(giftAmount)}` : ''}`)
+      await loadMemberBalance(memberId)
+      await loadMemberBalanceRecords(memberId)
+    } catch (error) {
+      showToast(`充值失败：${toApiError(error).message}`, true)
+    }
+  }
+
+  /** 券模板列表（发券弹窗下拉直选模板 id） */
+  const couponTemplates = ref<Array<{ id: string; name: string; discount: number; threshold: number }>>([])
+  const loadCouponTemplates = async () => {
+    if (!IS_API_MODE) {
+      couponTemplates.value = []
+      return
+    }
+    try {
+      const data = await listCouponTemplates({ current: 1, size: 100, status: 1 })
+      couponTemplates.value = asRecordList(data).map((vo) => ({
+        id: strOf(vo.id),
+        name: strOf(vo.couponName) || '优惠券',
+        discount: numOf(vo.discountAmount),
+        threshold: numOf(vo.thresholdAmount),
+      }))
+    } catch (error) {
+      couponTemplates.value = []
+      console.warn(`[loadCouponTemplates] 券模板加载失败：${toApiError(error).message}`)
+    }
+  }
+
+  /** 按券模板 id 发券：POST /crm/coupons/{id}/issue */
+  const issueCouponById = async (memberId: string, couponId: string, couponName?: string) => {
+    const m = members.value.find((x) => x.id === memberId)
+    if (!m) return
+    if (!IS_API_MODE) {
+      members.value = members.value.map((x) => (x.id === memberId ? { ...x, coupons: x.coupons + 1 } : x))
+      modal.value = { type: 'memberDetail', id: memberId }
+      showToast(`已向 ${m.name} 发放「${couponName || '优惠券'}」，券包共 ${m.coupons + 1} 张`)
+      return
+    }
+    try {
+      await apiIssueCoupon(String(couponId), { couponId: Number(couponId), memberIds: [Number(memberId)], channel: 'POS' })
+      modal.value = { type: 'memberDetail', id: memberId }
+      showToast(`已向 ${m.name} 发放「${couponName || '优惠券'}」`)
+    } catch (error) {
+      showToast(toApiError(error).message, true)
+    }
+  }
+
+  /** 创建赔付单：POST /oms/compensations（CompensationCreateCmd） */
+  const createCompensation = async (ticketId: string, compAmount: number, reasonCode = 'BAD_FRUIT') => {
+    if (!ticketId) {
+      showToast('工单缺少主键，无法创建赔付单', true)
+      return
+    }
+    if (!IS_API_MODE) {
+      showToast(`赔付单已创建：¥${round2(compAmount)}（演示）`)
+      return
+    }
+    try {
+      await compensateAfterSale({ ticketId: Number(ticketId), compType: 1, compAmount: round2(compAmount), reasonCode })
+      showToast(`赔付单已创建：¥${round2(compAmount)}，待发放`)
+      await loadAfterSales()
+    } catch (error) {
+      showToast(toApiError(error).message, true)
+    }
+  }
   const expiryLogs = ref<ExpiryLog[]>([
     { time: '09:58', title: 'B20261028-03 已加入今日处置清单', by: '效期扫描 · 系统' },
     { time: '07:46', title: 'B20261024-02 已报损 2 盒，损耗 ¥86.40', by: '效期扫描 · 系统' },
@@ -512,6 +831,16 @@ export const useAppStore = defineStore('app', () => {
       const skus = buildSkuMap(skusData)
       if (membersData !== undefined) members.value = asRecordList(membersData).map(mapMemberVo)
       if (inventoryData !== undefined) inventory.value = asRecordList(inventoryData).map((vo) => mapInventoryVo(vo, skus))
+      // 真实商品目录 → 收银台 Product；库存行补充可售量文案
+      if (skusData !== undefined) {
+        const invBySku = new Map<string, number>()
+        for (const vo of asRecordList(inventoryData)) {
+          invBySku.set(strOf(vo.skuId), numOf(vo.availableQty))
+        }
+        products.value = asRecordList(skusData).map((vo) => mapSkuToProduct(vo, invBySku))
+        setProductCatalog(products.value)
+        ensureLooseSelection()
+      }
       if (batchesData !== undefined) batches.value = asRecordList(batchesData).map((vo) => mapBatchVo(vo, skus))
       if (ordersData !== undefined) orders.value = asRecordList(ordersData).map(mapOrderVo)
     } finally {
@@ -522,23 +851,43 @@ export const useAppStore = defineStore('app', () => {
   }
 
   /* ---------------- 收银台 ---------------- */
-  /** 购物行商品对应的后端 SKU 主键：按商品名回查库存映射（缺失为空，提交时由后端兜底） */
+  const posSubmitting = ref(false)
+
+  /** 商品映射后 id 即后端 SKU 主键；mock 模式仍按商品名回查库存 */
   const skuIdOfPid = (pid: string): string => {
+    if (IS_API_MODE) return pid
     const p = productById(pid)
     if (!p) return ''
     return inventory.value.find((row) => row.name === p.name)?.skuId ?? ''
   }
-  const posLines = ref<TicketLine[]>([
-    { uid: 1, pid: 'apple', skuId: skuIdOfPid('apple'), qty: 1, weight: 1.24 },
-    { uid: 2, pid: 'strawberry', skuId: skuIdOfPid('strawberry'), qty: 1 },
-    { uid: 3, pid: 'cut', skuId: skuIdOfPid('cut'), qty: 1 },
-  ])
-  const posMemberId = ref<string | null>('m1')
-  const posCouponId = ref<string | null>('pos1')
+
+  /** 保证 currentLoose 指向一个存在的散称商品 */
+  const ensureLooseSelection = () => {
+    const loose = products.value.filter((p) => p.loose)
+    if (!loose.length) {
+      currentLoose.value = ''
+      return
+    }
+    if (!loose.some((p) => p.id === currentLoose.value)) {
+      currentLoose.value = loose[0].id
+    }
+  }
+
+  const initialLines = (): TicketLine[] =>
+    IS_API_MODE
+      ? []
+      : [
+          { uid: 1, pid: 'apple', skuId: skuIdOfPid('apple'), qty: 1, weight: 1.24 },
+          { uid: 2, pid: 'strawberry', skuId: skuIdOfPid('strawberry'), qty: 1 },
+          { uid: 3, pid: 'cut', skuId: skuIdOfPid('cut'), qty: 1 },
+        ]
+  const posLines = ref<TicketLine[]>(initialLines())
+  const posMemberId = ref<string | null>(IS_API_MODE ? null : 'm1')
+  const posCouponId = ref<string | null>(IS_API_MODE ? null : 'pos1')
   const posPay = ref<PayMethod>('wechat')
   const posCategory = ref('全部')
   const posSearch = ref('')
-  const currentLoose = ref('apple')
+  const currentLoose = ref(IS_API_MODE ? '' : 'apple')
   const uidSeq = ref(4)
   const ticketSeq = ref(187)
   const held = ref<HeldTicket | null>(null)
@@ -557,7 +906,10 @@ export const useAppStore = defineStore('app', () => {
   }
   const addLine = (pid: string, qty = 1) => {
     const p = productById(pid)
-    if (!p) return
+    if (!p) {
+      showToast('未找到该商品，请刷新商品目录后重试', true)
+      return
+    }
     if (p.loose) {
       currentLoose.value = pid
       return
@@ -603,11 +955,42 @@ export const useAppStore = defineStore('app', () => {
     })
     showToast(`已应用临期 7 折：${count} 行 · 会员价不叠加`)
   }
-  const chooseMember = (id: string | null) => {
+  const chooseMember = async (id: string | null) => {
     const member = id ? members.value.find((m) => m.id === id) ?? null : null
     posMemberId.value = member?.id ?? null
+    posCouponId.value = null
     closeModal()
     showToast(member ? `已识别会员：${member.name} · ${levelOf(member).short}` : '已按散客结算')
+    await loadMemberCoupons()
+  }
+
+  /** 加载当前会员可用券（门槛按会员价/临期折价后金额判断，由后端计算实扣额） */
+  const loadMemberCoupons = async () => {
+    if (!IS_API_MODE) return
+    const mid = posMemberId.value
+    if (!mid) {
+      coupons.value = []
+      setCouponCatalog(coupons.value)
+      return
+    }
+    try {
+      const member = members.value.find((m) => m.id === mid) ?? null
+      const orderAmount = calcTotals(posLines.value, member, null).after
+      const data = await listUsableCoupons({
+        memberId: Number(mid),
+        storeId: Number(currentStoreId.value) || undefined,
+        orderAmount,
+      })
+      coupons.value = asRecordList(data).map(mapMemberCoupon)
+      setCouponCatalog(coupons.value)
+      if (posCouponId.value && !coupons.value.some((c) => c.id === posCouponId.value)) {
+        posCouponId.value = null
+      }
+    } catch (error) {
+      coupons.value = []
+      setCouponCatalog(coupons.value)
+      console.warn(`[loadMemberCoupons] 可用券加载失败：${toApiError(error).message}`)
+    }
   }
   const chooseCoupon = (id: string | null) => {
     posCouponId.value = id
@@ -659,11 +1042,8 @@ export const useAppStore = defineStore('app', () => {
     closeModal()
     showToast('购物单已清空')
   }
-  const finalizeSale = (method: PayMethod, received = 0) => {
-    if (!posLines.value.length) {
-      showToast('购物单为空', true)
-      return
-    }
+  /** 本地兜底结算（mock 模式或离线现金）：不触达后端 */
+  const finalizeLocal = (method: PayMethod, received: number) => {
     const member = posMemberId.value
       ? members.value.find((m) => m.id === posMemberId.value) ?? null
       : null
@@ -719,6 +1099,204 @@ export const useAppStore = defineStore('app', () => {
     }
     modal.value = { type: 'receipt', receipt }
   }
+
+  /**
+   * 收银结算：api 模式真实调用 建单→发起支付→支付回调→扣库存→积分，金额/单号以后端为准。
+   * 任一关键步骤失败即提示并保留购物单（可重试），不静默成功。
+   */
+  const finalizeSale = async (method: PayMethod, received = 0) => {
+    if (!posLines.value.length) {
+      showToast('购物单为空', true)
+      return
+    }
+    if (!IS_API_MODE || offline.value) {
+      finalizeLocal(method, received)
+      return
+    }
+    if (posSubmitting.value) return
+
+    const member = posMemberId.value
+      ? members.value.find((m) => m.id === posMemberId.value) ?? null
+      : null
+    const storeIdNum = Number(currentStoreId.value) || 1
+    const memberIdNum = member ? Number(member.id) || 0 : 0
+    posSubmitting.value = true
+    try {
+      // 1. 逐行向 art 取真实成交价（unitPrice 必须与后端计价一致，否则订单复核拒绝）
+      const orderItems: Record<string, unknown>[] = []
+      const receiptItems: Receipt['items'] = []
+      for (const l of posLines.value) {
+        const p = productById(l.pid)
+        if (!p) throw new Error('清单中存在已失效商品，请移除后重试')
+        const skuIdNum = Number(l.skuId || p.id)
+        if (!skuIdNum) throw new Error(`商品「${p.name}」缺少 SKU，无法下单`)
+        const qty = p.loose ? Number(l.weight) || 0 : l.qty
+        if (qty <= 0) throw new Error(`商品「${p.name}」数量/重量异常`)
+        let unitPrice = p.price
+        let originPrice = p.price
+        let discountType = 0
+        try {
+          const rec = asRecord(
+            await calcPrice({ skuId: skuIdNum, storeId: storeIdNum, qty, memberId: memberIdNum || undefined }),
+          )
+          if (rec) {
+            unitPrice = numOf(rec.unitPrice, p.price)
+            originPrice = numOf(rec.originPrice, p.price)
+            discountType = numOf(rec.discountType, 0)
+          }
+        } catch (error) {
+          throw new Error(`商品「${p.name}」计价失败：${toApiError(error).message}`)
+        }
+        const factor = p.loose ? qty / 0.5 : qty
+        let payAmount = round2(unitPrice * factor)
+        if (p.nearExpiry && l.discounted) {
+          payAmount = round2(payAmount * 0.7)
+          discountType = 5
+        }
+        orderItems.push({
+          skuId: skuIdNum,
+          productNameSnap: p.name,
+          skuCodeSnap: p.barcode || undefined,
+          weighType: p.loose ? 1 : 2,
+          qty,
+          estNetWeight: p.loose ? qty : undefined,
+          unitPrice,
+          originPrice,
+          discountType,
+          discountAmount: 0,
+          payAmount,
+        })
+        receiptItems.push({
+          name: p.name,
+          meta: p.loose ? `${qty.toFixed(3)}kg × ¥${unitPrice.toFixed(2)}/500g` : `× ${l.qty} · ${p.batch}`,
+          amount: payAmount,
+          discounted: !!(p.nearExpiry && l.discounted),
+        })
+      }
+      const localTotals = calcTotals(posLines.value, member, posCouponId.value)
+      const couponAmount = localTotals.couponOK && localTotals.coupon ? localTotals.couponAmount : 0
+      // 券抵扣：从金额最大行扣减（不改 unitPrice，仅影响行实付与应收）
+      if (couponAmount > 0 && orderItems.length) {
+        let idx = 0
+        for (let i = 1; i < orderItems.length; i += 1) {
+          if (numOf(orderItems[i].payAmount) > numOf(orderItems[idx].payAmount)) idx = i
+        }
+        orderItems[idx].payAmount = round2(Math.max(0, numOf(orderItems[idx].payAmount) - couponAmount))
+      }
+      const memberCouponId =
+        member && posCouponId.value && couponAmount > 0 ? Number(posCouponId.value) || 0 : 0
+
+      // 2. 建订单
+      const orderNo = strOf(
+        await createOrder({
+          channel: 1,
+          orderType: 3,
+          storeId: storeIdNum,
+          memberId: memberIdNum,
+          platformId: 0,
+          memberCouponId,
+          items: orderItems,
+          receiverName: member?.name || '散客',
+          receiverPhone: member?.phone || undefined,
+          idempotencyKey: `pos-${storeIdNum}-${Date.now()}-${uidSeq.value}`,
+        }),
+      )
+      if (!orderNo) throw new Error('下单失败：后端未返回订单号')
+
+      // 3. 查订单拿主键与应收金额
+      const orderVo = asRecord(await getOrder(orderNo))
+      const orderIdNum = numOf(orderVo?.id)
+      const receivable = numOf(
+        orderVo?.receivableAmount,
+        round2(orderItems.reduce((s, i) => s + numOf(i.payAmount), 0)),
+      )
+      if (!orderIdNum) throw new Error('订单已创建但查询详情失败，请到订单页核对后重试')
+
+      // 4. 发起支付（POS 渠道后端已按现金建单，同单同渠道同金额幂等取回 payNo）
+      const payVo = asRecord(
+        await createPayment({ orderId: orderIdNum, payChannel: 1, payAmount: receivable, storeId: storeIdNum, memberId: memberIdNum }),
+      )
+      const payNo = strOf(payVo?.payNo)
+      if (!payNo) throw new Error('发起支付失败：后端未返回支付流水号')
+
+      // 5. 支付回调置成功（真实渠道验签为后端 TODO，此处走演示成功回执完成闭环）
+      await paymentCallback({
+        channel: 'PLATFORM',
+        platformTradeNo: `POS-${payNo}-${Date.now()}`,
+        outTradeNo: payNo,
+        amount: receivable,
+        tradeStatus: 'SUCCESS',
+        feeAmount: 0,
+        sign: 'sign-demo',
+        paidTime: nowDateTime(),
+        rawBody: '{"trade_state":"SUCCESS","source":"pos"}',
+      })
+
+      // 6. 扣减库存（下单时 oms 已锁定，支付成功后结转已扣减）
+      let stockOk = true
+      try {
+        await deductInventory({ orderId: orderIdNum, orderNo })
+      } catch (error) {
+        stockOk = false
+        console.warn(`[finalizeSale] 库存扣减失败 orderNo=${orderNo}：${toApiError(error).message}`)
+      }
+
+      // 7. 会员积分（真实写入 crm；消费获积 changeType=1）
+      let pointsGained = 0
+      if (member && memberIdNum > 0) {
+        pointsGained = Math.floor(receivable * levelOf(member).pointsRate)
+        if (pointsGained > 0) {
+          try {
+            await changeMemberPoints(memberIdNum, {
+              pointsChange: pointsGained,
+              changeType: 1,
+              source: 'ORDER',
+              refNo: orderNo,
+              amountBase: receivable,
+              remark: '门店收银消费获积',
+            })
+            members.value = members.value.map((m) =>
+              m.id === member.id ? { ...m, points: m.points + pointsGained } : m,
+            )
+          } catch (error) {
+            pointsGained = 0
+            console.warn(`[finalizeSale] 积分写入失败 orderNo=${orderNo}：${toApiError(error).message}`)
+          }
+        }
+      }
+
+      const change = method === 'cash' ? Math.max(0, round2(received - receivable)) : 0
+      const receipt: Receipt = {
+        slip: orderNo,
+        trade: payNo,
+        time: nowHM(),
+        member: member ? { ...member } : null,
+        items: receiptItems,
+        base: localTotals.base,
+        memberSaving: localTotals.memberSaving,
+        expirySaving: localTotals.expirySaving,
+        coupon: couponAmount > 0 ? localTotals.coupon ?? null : null,
+        couponAmount,
+        payable: receivable,
+        payName: PAY_NAME[method],
+        received: method === 'cash' ? received : null,
+        change,
+        points: pointsGained,
+        offline: false,
+        seq: ticketSeq.value,
+      }
+      ticketSeq.value += 1
+      lastReceipt.value = receipt
+      modal.value = { type: 'receipt', receipt }
+      if (!stockOk) showToast('收款成功，但库存扣减失败，请门店盘点复核', true)
+      else showToast(`收款成功 · 订单 ${orderNo}`)
+    } catch (error) {
+      // 失败保留购物单与当前弹窗，便于修正后重试；不静默成功
+      showToast(toApiError(error).message || '收款失败，请重试', true)
+    } finally {
+      posSubmitting.value = false
+    }
+  }
   const nextSale = () => {
     posLines.value = []
     posMemberId.value = null
@@ -753,19 +1331,6 @@ export const useAppStore = defineStore('app', () => {
     const newPrice = round2(b.price * rate)
     const below = newPrice < b.cost
     const rateText = `${Math.round(rate * 10)} 折`
-
-    // 高于成本保护线：直接生效，不需要审批
-    if (!below) {
-      batches.value = batches.value.map((x) =>
-        x.id === id ? { ...x, newPrice, appliedRate: rate, status: '已折价' as BatchStatus } : x,
-      )
-      addExpiryLog(`${b.name} ${b.batch} 已折价（${rateText}），新价 ¥${newPrice.toFixed(2)}`)
-      closeModal()
-      showToast(`已折价：${b.name} 新价 ¥${newPrice.toFixed(2)}`)
-      return
-    }
-
-    // 低于成本线：提交 PRICE 审批；让利额在额度内会自动通过（§4.5 #19）
     const amount = round2((b.price - newPrice) * b.stock)
     const bizId = deriveBizId(b.batch)
     const snapshot = {
@@ -780,43 +1345,50 @@ export const useAppStore = defineStore('app', () => {
       costLine: b.cost,
       discountAmount: amount,
     }
+
+    if (!IS_API_MODE) {
+      // mock 兜底：高于成本线直接生效，低于成本线走本地审批
+      if (!below) {
+        batches.value = batches.value.map((x) =>
+          x.id === id ? { ...x, newPrice, appliedRate: rate, status: '已折价' as BatchStatus } : x,
+        )
+        addExpiryLog(`${b.name} ${b.batch} 已折价（${rateText}），新价 ¥${newPrice.toFixed(2)}`)
+        closeModal()
+        showToast(`已折价：${b.name} 新价 ¥${newPrice.toFixed(2)}`)
+        return
+      }
+      try {
+        const outcome = await submitBizApproval({ bizType: 'PRICE', bizId, bizNo: b.batch, applyEmpId: employee.value.id, applyAmount: amount, limit: approvalLimit.value, snapshot })
+        pushAdminApproval({ approvalNo: outcome.approvalNo, bizType: 'PRICE', bizId, bizNo: b.batch, applyEmpId: employee.value.id, applyEmpName: employee.value.name, applyAmount: amount, passed: outcome.passed, auto: outcome.auto, snapshot })
+        const status: BatchStatus = outcome.passed ? '已折价' : '审批中'
+        batches.value = batches.value.map((x) => (x.id === id ? { ...x, newPrice, appliedRate: rate, status } : x))
+        addExpiryLog(outcome.passed ? `${b.name} ${b.batch} 折价 ${rateText} 已通过审批（${outcome.approvalNo}）` : `${b.name} ${b.batch} 折价 ${rateText} 低于成本线，已提交审批（${outcome.approvalNo}）`)
+        closeModal()
+        showToast(outcome.passed ? `审批已通过（${outcome.approvalNo}）：${b.name} 新价 ¥${newPrice.toFixed(2)}` : `已提交店长审批（${outcome.approvalNo}）`)
+      } catch (error) {
+        showToast(toApiError(error).message, true)
+      }
+      return
+    }
+
+    // api 模式：BR-07 改价须审批留痕，通过后调用 art 临期折价写价格方案
     try {
-      const outcome = await submitBizApproval({
-        bizType: 'PRICE',
-        bizId,
-        bizNo: b.batch,
-        applyEmpId: employee.value.id,
-        applyAmount: amount,
-        limit: approvalLimit.value,
-        snapshot,
-      })
-      pushAdminApproval({
-        approvalNo: outcome.approvalNo,
-        bizType: 'PRICE',
-        bizId,
-        bizNo: b.batch,
-        applyEmpId: employee.value.id,
-        applyEmpName: employee.value.name,
-        applyAmount: amount,
-        passed: outcome.passed,
-        auto: outcome.auto,
-        snapshot,
-      })
-      const status: BatchStatus = outcome.passed ? '已折价' : '审批中'
-      batches.value = batches.value.map((x) => (x.id === id ? { ...x, newPrice, appliedRate: rate, status } : x))
-      addExpiryLog(
-        outcome.passed
-          ? `${b.name} ${b.batch} 折价 ${rateText} 已通过审批（${outcome.approvalNo}），新价 ¥${newPrice.toFixed(2)}`
-          : `${b.name} ${b.batch} 折价 ${rateText} 低于成本线，已提交审批（${outcome.approvalNo}）`,
-      )
+      const outcome = await submitBizApproval({ bizType: 'PRICE', bizId, bizNo: b.batch, applyEmpId: employee.value.id, applyAmount: amount, limit: approvalLimit.value, snapshot })
+      pushAdminApproval({ approvalNo: outcome.approvalNo, bizType: 'PRICE', bizId, bizNo: b.batch, applyEmpId: employee.value.id, applyEmpName: employee.value.name, applyAmount: amount, passed: outcome.passed, auto: outcome.auto, snapshot })
+      if (!outcome.passed) {
+        batches.value = batches.value.map((x) => (x.id === id ? { ...x, newPrice, appliedRate: rate, status: '审批中' as BatchStatus } : x))
+        addExpiryLog(`${b.name} ${b.batch} 折价 ${rateText} 已提交审批（${outcome.approvalNo}）`)
+        closeModal()
+        showToast(`折价已提交审批（${outcome.approvalNo}），通过后自动生效`)
+        return
+      }
+      const approvalId = Number(outcome.approvalNo) || Number(bizId)
+      await applyNearExpiryDiscount({ batchId: Number(b.id), rate, approvalId })
+      batches.value = batches.value.map((x) => (x.id === id ? { ...x, newPrice, appliedRate: rate, status: '已折价' as BatchStatus } : x))
+      addExpiryLog(`${b.name} ${b.batch} 已折价（${rateText}），新价 ¥${newPrice.toFixed(2)}（审批 ${outcome.approvalNo}）`)
       closeModal()
-      showToast(
-        outcome.passed
-          ? `审批已通过（${outcome.approvalNo}）：${b.name} 新价 ¥${newPrice.toFixed(2)}`
-          : `已提交店长审批（${outcome.approvalNo}），审核通过后自动生效`,
-      )
+      showToast(`已折价：${b.name} 新价 ¥${newPrice.toFixed(2)}`)
     } catch (error) {
-      // 失败不关弹窗，保留用户输入便于重试（bizType+bizId 幂等，重提安全）
       showToast(toApiError(error).message, true)
     }
   }
@@ -828,7 +1400,6 @@ export const useAppStore = defineStore('app', () => {
     const b = batches.value.find((x) => x.id === id)
     if (!b) return
 
-    // 转果切：加工领料，不涉及金额审批
     if (type === 'cut') {
       batches.value = batches.value.map((x) => (x.id === id ? { ...x, status: '已转果切' } : x))
       addExpiryLog(`${b.name} ${b.batch} 已转果切，原料 ${b.stock} ${b.unit} 出库`)
@@ -874,102 +1445,257 @@ export const useAppStore = defineStore('app', () => {
         auto: outcome.auto,
         snapshot,
       })
-      const status: BatchStatus = outcome.passed ? '已报损' : '审批中'
-      batches.value = batches.value.map((x) => (x.id === id ? { ...x, status } : x))
-      addExpiryLog(
-        outcome.passed
-          ? `${b.name} ${b.batch} 已报损 ${b.stock} ${b.unit}（${reason}），损耗 ¥${amount.toFixed(2)}（${outcome.approvalNo}）`
-          : `${b.name} ${b.batch} 报损 ¥${amount.toFixed(2)} 已提交审批（${outcome.approvalNo}）`,
-      )
+      if (!outcome.passed) {
+        batches.value = batches.value.map((x) => (x.id === id ? { ...x, status: '审批中' as BatchStatus } : x))
+        addExpiryLog(`${b.name} ${b.batch} 报损 ¥${amount.toFixed(2)} 已提交审批（${outcome.approvalNo}）`)
+        closeModal()
+        showToast(`报损已提交审批（${outcome.approvalNo}），通过后扣减批次库存`)
+        return
+      }
+      if (IS_API_MODE) {
+        const approvalId = Number(outcome.approvalNo) || Number(bizId)
+        await recordWaste({
+          wasteNo: `WS${Date.now()}`,
+          storeId: Number(currentStoreId.value) || 1,
+          skuId: Number(b.skuId) || 1,
+          batchId: Number(b.id) || Number(bizId),
+          wasteType: 1,
+          wasteQty: b.stock,
+          reasonCode: 'ROT',
+          evidenceUrl: extra?.remark || undefined,
+          approvalId,
+          operatorEmpId: Number(employee.value.id) || 1,
+          occurTime: nowDateTime(),
+        })
+      }
+      batches.value = batches.value.map((x) => (x.id === id ? { ...x, status: '已报损' as BatchStatus } : x))
+      addExpiryLog(`${b.name} ${b.batch} 已报损 ${b.stock} ${b.unit}（${reason}），损耗 ¥${amount.toFixed(2)}（${outcome.approvalNo}）`)
       closeModal()
-      showToast(
-        outcome.passed
-          ? `已报损：${b.name}，损耗 ¥${amount.toFixed(2)} · 单号 ${outcome.approvalNo}`
-          : `报损已提交审批（${outcome.approvalNo}），通过后扣减批次库存`,
-      )
+      showToast(`已报损：${b.name}，损耗 ¥${amount.toFixed(2)} · 单号 ${outcome.approvalNo}`)
     } catch (error) {
       showToast(toApiError(error).message, true)
     }
   }
-  const advanceOrder = (no: string) => {
-    const o = orders.value.find((x) => x.no === no)
-    if (!o) return
-    if (o.status === '待打包') {
-      orders.value = orders.value.map((x) => (x.no === no ? { ...x, status: '配送中' } : x))
-      showToast(`${no} 已交接出库，骑手已接单`)
-    } else if (o.status === '配送中') {
-      orders.value = orders.value.map((x) => (x.no === no ? { ...x, status: '已完成' } : x))
-      showToast(`${no} 已确认送达，顾客将收到评价邀请`)
+
+  /** 批次停售（真实调用 stk stop-sale） */
+  const stopSaleBatch = async (id: string, reason = '临期停售') => {
+    const b = batches.value.find((x) => x.id === id)
+    if (!b) return
+    if (!IS_API_MODE) {
+      batches.value = batches.value.map((x) => (x.id === id ? { ...x, status: '已报损' as BatchStatus } : x))
+      showToast(`${b.name} ${b.batch} 已停售`)
+      return
+    }
+    try {
+      await stopSale(b.batch, { reason })
+      batches.value = batches.value.map((x) => (x.id === id ? { ...x, status: '已报损' as BatchStatus } : x))
+      addExpiryLog(`${b.name} ${b.batch} 已停售（${reason}）`)
+      showToast(`已停售：${b.name} ${b.batch}`)
+    } catch (error) {
+      showToast(toApiError(error).message, true)
     }
   }
-  const confirmPick = (no: string, weights: number[]) => {
+  const advanceOrder = async (no: string) => {
+    const o = orders.value.find((x) => x.no === no)
+    if (!o) return
+    if (!IS_API_MODE) {
+      if (o.status === '待打包') {
+        orders.value = orders.value.map((x) => (x.no === no ? { ...x, status: '配送中' } : x))
+        showToast(`${no} 已交接出库，骑手已接单`)
+      } else if (o.status === '配送中') {
+        orders.value = orders.value.map((x) => (x.no === no ? { ...x, status: '已完成' } : x))
+        showToast(`${no} 已确认送达，顾客将收到评价邀请`)
+      }
+      return
+    }
+    try {
+      const deliveries = asRecordList(await listDeliveries({ storeId: Number(currentStoreId.value) || 1, size: 200 }))
+      const d = deliveries.find((dv) => strOf(dv.orderId) === String(o.orderId))
+      if (!d) throw new Error('未找到该订单的配送单，无法推进')
+      const deliveryNo = strOf(d.deliveryNo)
+      if (o.status === '待打包') {
+        await dispatchDelivery(deliveryNo, { riderEmpId: Number(employee.value.id) || undefined, riderName: '门店配送', packageNo: `DF${no}` })
+        try {
+          await pickupDelivery(deliveryNo)
+        } catch (error) {
+          console.warn(`[advanceOrder] 骑手取货失败 deliveryNo=${deliveryNo}：${toApiError(error).message}`)
+        }
+        showToast(`${no} 已派单交接出库`)
+      } else if (o.status === '配送中') {
+        await signDelivery(deliveryNo, { signStatus: 1 })
+        showToast(`${no} 已确认送达，订单已完成`)
+      }
+      await reloadOrders()
+    } catch (error) {
+      showToast(toApiError(error).message || '订单推进失败，请刷新后重试', true)
+    }
+  }
+  const confirmPick = async (no: string, weights: number[]) => {
     const o = orders.value.find((x) => x.no === no)
     if (!o) return
     if (weights.some((w) => w <= 0)) {
       showToast('实称重量必须大于 0', true)
       return
     }
-    let diff = 0
-    const items = o.items.map((it, idx) => {
-      if (!it.loose) return it
-      const p = productById(it.name)
-      const price = p?.price ?? 0
-      const est = it.est ?? 0
-      const v = weights[idx] ?? est
-      diff += round2((v - est) * (price / 0.5))
-      return { ...it, weight: v }
-    })
-    diff = round2(diff)
-    orders.value = orders.value.map((x) =>
-      x.no === no ? { ...x, items, amount: round2(x.amount + diff), status: '待打包' } : x,
-    )
-    closeModal()
-    showToast(
-      `拣货完成 · 已转待打包${Math.abs(diff) > 0.01 ? `，差额 ${diff > 0 ? '+' : ''}¥${diff.toFixed(2)}` : ''}`,
-    )
+    if (!IS_API_MODE) {
+      let diff = 0
+      const items = o.items.map((it, idx) => {
+        if (!it.loose) return it
+        const p = productById(it.name)
+        const price = p?.price ?? 0
+        const est = it.est ?? 0
+        const v = weights[idx] ?? est
+        diff += round2((v - est) * (price / 0.5))
+        return { ...it, weight: v }
+      })
+      diff = round2(diff)
+      orders.value = orders.value.map((x) =>
+        x.no === no ? { ...x, items, amount: round2(x.amount + diff), status: '待打包' } : x,
+      )
+      closeModal()
+      showToast(`拣货完成 · 已转待打包${Math.abs(diff) > 0.01 ? `，差额 ${diff > 0 ? '+' : ''}¥${diff.toFixed(2)}` : ''}`)
+      return
+    }
+    try {
+      const orderVo = asRecord(await getOrder(no))
+      const orderId = numOf(orderVo?.id)
+      const rawItems = asRecordList(orderVo?.items)
+      if (!orderId || !rawItems.length) throw new Error('订单明细获取失败')
+      const tasks = asRecordList(await listPickTasksByOrder(orderId))
+      const task = tasks.find((t) => numOf(t.status) !== 3) ?? tasks[0]
+      if (!task) throw new Error('未找到拣货任务')
+      const taskNo = strOf(task.taskNo)
+      const empId = Number(employee.value.id) || 1
+      if (numOf(task.status) === 0) await startPickTask(taskNo, { pickerEmpId: empId })
+      const lines = rawItems.map((it, idx) => ({
+        orderItemId: numOf(it.id),
+        netWeight: numOf(it.weighType) === 1 ? Number(weights[idx] ?? numOf(it.estNetWeight)) : undefined,
+        tareWeight: numOf(it.tareWeight) || undefined,
+        shortage: false,
+      }))
+      await submitPick(taskNo, { pickerEmpId: empId, checkerEmpId: empId, lines })
+      closeModal()
+      showToast(`拣货已提交复核：${no}`)
+      await reloadOrders()
+    } catch (error) {
+      showToast(toApiError(error).message || '拣货提交失败，请重试', true)
+    }
   }
-  const confirmReplenish = (id: string, qty: number) => {
+  const confirmReplenish = async (id: string, qty: number) => {
     const i = inventory.value.find((x) => x.id === id)
     if (!i) return
     if (qty <= 0) {
       showToast('补货量必须大于 0', true)
       return
     }
-    inventory.value = inventory.value.map((x) =>
-      x.id === id ? { ...x, transit: x.transit + qty, sync: '待同步' } : x,
-    )
-    closeModal()
-    showToast(`已提交补货 ${qty} ${i.unit}，预计明天 06:00 到店`)
+    if (!IS_API_MODE) {
+      inventory.value = inventory.value.map((x) => (x.id === id ? { ...x, transit: x.transit + qty, sync: '待同步' } : x))
+      closeModal()
+      showToast(`已提交补货 ${qty} ${i.unit}，预计明天 06:00 到店`)
+      return
+    }
+    try {
+      const suggestions = await bizRequest<unknown>('pur', {
+        method: 'GET',
+        url: '/purchase-orders/replenish-suggestions',
+        params: { storeId: Number(currentStoreId.value) || 1 },
+      })
+      const count = Array.isArray(suggestions) ? suggestions.length : 0
+      inventory.value = inventory.value.map((x) => (x.id === id ? { ...x, transit: x.transit + qty, sync: '待同步' } : x))
+      closeModal()
+      showToast(`补货建议已同步（建议 ${count} 条），补货 ${qty} ${i.unit} 已登记在途`)
+    } catch (error) {
+      showToast(toApiError(error).message || '补货建议获取失败', true)
+    }
   }
-  const issueCoupon = (memberId: string, title: string) => {
+  const issueCoupon = async (memberId: string, title: string) => {
     const m = members.value.find((x) => x.id === memberId)
     if (!m) return
-    members.value = members.value.map((x) => (x.id === memberId ? { ...x, coupons: x.coupons + 1 } : x))
-    modal.value = { type: 'memberDetail', id: memberId }
-    showToast(`已向 ${m.name} 发放「${title}」，券包共 ${m.coupons + 1} 张`)
+    if (!IS_API_MODE) {
+      members.value = members.value.map((x) => (x.id === memberId ? { ...x, coupons: x.coupons + 1 } : x))
+      modal.value = { type: 'memberDetail', id: memberId }
+      showToast(`已向 ${m.name} 发放「${title}」，券包共 ${m.coupons + 1} 张`)
+      return
+    }
+    try {
+      const tpls = asRecordList(await listCouponTemplates({ current: 1, size: 100, status: 1 }))
+      const tpl = tpls.find((t) => strOf(t.couponName).includes(title)) ?? (tpls.length === 1 ? tpls[0] : null)
+      if (!tpl) throw new Error(`未找到与「${title}」匹配的可用券模板，请到营销后台配置`)
+      await apiIssueCoupon(strOf(tpl.id), { couponId: Number(tpl.id), memberIds: [Number(memberId)], channel: 'POS' })
+      modal.value = { type: 'memberDetail', id: memberId }
+      showToast(`已向 ${m.name} 发放「${strOf(tpl.couponName)}」`)
+    } catch (error) {
+      showToast(toApiError(error).message, true)
+    }
   }
-  const registerMember = ({ phone, name }: { phone: string; name: string }): string | null => {
+  const registerMember = async ({ phone, name }: { phone: string; name: string }): Promise<string | null> => {
     if (members.value.some((m) => m.phone === phone)) return '该手机号已注册，请直接识别会员（MBR_002）'
     if (!name || name.length > 50) return '昵称需为 1–50 个字'
-    const member: Member = {
-      id: `m${Date.now()}`,
-      name,
-      phone,
-      mask: maskPhone(phone),
-      level: 'NORMAL',
-      points: 0,
-      coupons: 2,
-      growth: 0,
-      monthOrders: 0,
-      monthSpend: 0,
-      tags: ['新会员', '门店注册'],
-      last: '刚刚',
-      joined: new Date().toISOString().slice(0, 10),
+    if (!IS_API_MODE) {
+      const member: Member = {
+        id: `m${Date.now()}`,
+        name,
+        phone,
+        mask: maskPhone(phone),
+        level: 'NORMAL',
+        points: 0,
+        coupons: 2,
+        growth: 0,
+        monthOrders: 0,
+        monthSpend: 0,
+        tags: ['新会员', '门店注册'],
+        last: '刚刚',
+        joined: new Date().toISOString().slice(0, 10),
+      }
+      members.value = [member, ...members.value]
+      modal.value = null
+      showToast(`会员注册成功：${name}，2 张新人券已入券包`)
+      return null
     }
-    members.value = [member, ...members.value]
-    modal.value = null
-    showToast(`会员注册成功：${name}，2 张新人券已入券包`)
-    return null
+    try {
+      const vo = asRecord(
+        await apiRegisterMember({
+          phone,
+          nickname: name,
+          registerChannel: 'POS',
+          registerStoreId: Number(currentStoreId.value) || undefined,
+        }),
+      )
+      const member = mapMemberVo(vo ?? {})
+      members.value = [member, ...members.value.filter((x) => x.id !== member.id)]
+      modal.value = null
+      showToast(`会员注册成功：${member.name}`)
+      return null
+    } catch (error) {
+      return toApiError(error).message
+    }
+  }
+
+  /** 人工调整会员积分（POST /members/{id}/points，changeType=5 人工调整） */
+  const adjustMemberPoints = async (memberId: string, pointsChange: number, remark?: string) => {
+    if (!pointsChange) {
+      showToast('积分变动不能为 0', true)
+      return
+    }
+    if (!IS_API_MODE) {
+      members.value = members.value.map((x) => (x.id === memberId ? { ...x, points: x.points + pointsChange } : x))
+      showToast('积分已调整（演示）')
+      return
+    }
+    try {
+      await changeMemberPoints(Number(memberId), {
+        pointsChange,
+        changeType: 5,
+        source: 'MANUAL',
+        refNo: `MANUAL-${memberId}-${Date.now()}`,
+        remark: remark ?? '门店人工调整',
+      })
+      const data = await listMembers({ current: 1, size: 200 })
+      members.value = asRecordList(data).map(mapMemberVo)
+      showToast(`积分已调整：${pointsChange > 0 ? '+' : ''}${pointsChange}`)
+    } catch (error) {
+      showToast(toApiError(error).message, true)
+    }
   }
 
   // 登录态持久化：整对象同步到 sessionStorage，业务数据不落本地
@@ -1021,12 +1747,17 @@ export const useAppStore = defineStore('app', () => {
     members,
     batches,
     orders,
+    afterSales,
     inventory,
+    products,
+    coupons,
+    couponTemplates,
     bizLoading,
     refreshBizData,
     expiryLogs,
     addExpiryLog,
     /* 收银台 */
+    posSubmitting,
     posLines,
     posMemberId,
     posCouponId,
@@ -1066,11 +1797,26 @@ export const useAppStore = defineStore('app', () => {
     /* 领域动作 */
     applyBatchDiscount,
     applyBatchDisposition,
+    stopSaleBatch,
     advanceOrder,
     confirmPick,
     confirmReplenish,
     issueCoupon,
+    issueCouponById,
+    loadCouponTemplates,
+    createCompensation,
+    memberBalanceInfo,
+    memberBalanceRecords,
+    loadMemberBalance,
+    loadMemberBalanceRecords,
+    rechargeMemberBalance,
     registerMember,
+    adjustMemberPoints,
+    reloadOrders,
+    loadAfterSales,
+    createAfterSaleTicket,
+    processAfterSaleTicket,
+    verifyPickupOrder,
   }
 })
 

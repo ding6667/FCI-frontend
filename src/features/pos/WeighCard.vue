@@ -2,7 +2,7 @@
 import { ref, computed, watch } from 'vue'
 import Icon from '@/components/Icon.vue'
 import { round2, money } from '@/lib/format'
-import { PRODUCTS } from '@/data/mock'
+
 import { productById } from '@/lib/pricing'
 import { useAppStore } from '@/store/useAppStore'
 
@@ -26,7 +26,7 @@ const tare = computed(() => Math.max(0, parseFloat(tareText.value) || 0))
 const net = computed(() => Math.max(0, round2(gross.value - tare.value)))
 const amount = computed(() => round2((product.value?.price ?? 0) * (net.value / 0.5)))
 
-const looseProducts = PRODUCTS.filter((p) => p.loose)
+const looseProducts = computed(() => store.products.filter((p) => p.loose))
 
 const handleAdd = () => {
   if (gross.value <= 0) {

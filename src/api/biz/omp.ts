@@ -4,7 +4,7 @@ import { bizRequest } from '../bizClient'
 export const getCatalog = (params: { storeId: string; categoryId?: string; pageNo?: number; pageSize?: number }) =>
   bizRequest<unknown>('omp', { method: 'GET', url: '/catalog', params })
 export const publishChannel = (body: Record<string, unknown>) =>
-  bizRequest<unknown>('omp', { method: 'POST', url: '/channels:publish', data: body })
+  bizRequest<unknown>('omp', { method: 'POST', url: '/channels/publish', data: body })
 export const resolvePlatformOrder = (body: Record<string, unknown>) =>
   bizRequest<unknown>('omp', { method: 'POST', url: '/platform-orders:resolve', data: body })
 export const checkDeliveryArea = (params: Record<string, unknown>) =>

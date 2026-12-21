@@ -1,12 +1,28 @@
+import { IS_API_MODE } from '@/api/env'
 import { POS_COUPONS, PRODUCTS } from '@/data/mock'
-import type { Member, Product, TicketLine, Totals } from '@/types'
+import type { Member, PosCoupon, Product, TicketLine, Totals } from '@/types'
 import { LEVELS } from './catalog'
 import { round2 } from './format'
 
-/** 商品索引：接口接入后由 src/api 统一提供，页面通过此函数取数避免到处 find */
-export const productById = (id: string): Product | undefined => PRODUCTS.find((p) => p.id === id)
+/**
+ * 商品/券目录注册表：
+ * - mock 模式初始为演示数据；api 模式初始为空，由 useAppStore 拉取真实 skus / 可用券后注入。
+ * - 页面通过 productById / couponById 同步取数，避免各处 find；目录变化时由 store 重新注入。
+ */
+let productRegistry: Product[] = IS_API_MODE ? [] : PRODUCTS
+let couponRegistry: PosCoupon[] = IS_API_MODE ? [] : POS_COUPONS
 
-export const couponById = (id: string | null) => POS_COUPONS.find((c) => c.id === id)
+export function setProductCatalog(list: Product[]): void {
+  productRegistry = list
+}
+
+export function setCouponCatalog(list: PosCoupon[]): void {
+  couponRegistry = list
+}
+
+export const productById = (id: string): Product | undefined => productRegistry.find((p) => p.id === id)
+
+export const couponById = (id: string | null) => couponRegistry.find((c) => c.id === id)
 
 export const levelOf = (m?: Member | null) => LEVELS[m?.level ?? 'NORMAL']
 

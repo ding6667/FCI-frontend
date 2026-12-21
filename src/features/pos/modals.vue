@@ -1,7 +1,7 @@
 <script lang="ts">
 import { computed, defineComponent, h, nextTick, onMounted, ref } from 'vue'
 import ModalShell, { ModalFoot, ModalHead } from '@/components/ModalShell.vue'
-import { POS_COUPONS } from '@/data/mock'
+
 import { money, round2 } from '@/lib/format'
 import { selectPosTotals, useAppStore } from '@/store/useAppStore'
 
@@ -76,16 +76,18 @@ export const CouponPickerModal = defineComponent({
             sub: '仅展示可用券；门槛按会员价 / 临期折价后金额判断',
             onClose: store.closeModal,
           }),
-          h('div', { class: 'modal-body' }, POS_COUPONS.map((c) =>
-            h(
-              'button',
-              { key: c.id, class: 'coupon-opt', disabled: c.locked, onClick: () => store.chooseCoupon(c.id) },
-              [
-                h('b', null, (c as { title?: string; name?: string }).title ?? (c as { name?: string }).name ?? '优惠券'),
-                h('span', { class: 'meta' }, `满 ¥${c.threshold} 减 ¥${c.amount || 0}${c.locked ? ' · 已锁' : ''}`),
-              ],
-            ),
-          )),
+          h('div', { class: 'modal-body' }, store.coupons.length
+            ? store.coupons.map((c) =>
+                h(
+                  'button',
+                  { key: c.id, class: 'coupon-opt', disabled: c.locked, onClick: () => store.chooseCoupon(c.id) },
+                  [
+                    h('b', null, c.title ?? '优惠券'),
+                    h('span', { class: 'meta' }, `满 ¥${c.threshold} 减 ¥${c.amount || 0}${c.locked ? ' · 已锁' : ''}`),
+                  ],
+                ),
+              )
+            : [h('div', { class: 'empty', style: { padding: '16px', textAlign: 'center' } }, '当前会员暂无可用优惠券')]),
           h(ModalFoot, null, {
             default: () => h('button', { class: 'btn btn-ghost', onClick: () => store.chooseCoupon(null) }, '不使用优惠券'),
           }),
@@ -146,7 +148,7 @@ export const CashModal = defineComponent({
             h(ModalFoot, null, {
               default: () => [
                 h('button', { class: 'btn btn-ghost', onClick: store.closeModal }, '取消'),
-                h('button', { class: 'btn btn-primary', onClick: () => store.finalizeSale('cash', received.value) }, '确认收款'),
+                h('button', { class: 'btn btn-primary', disabled: store.posSubmitting, onClick: () => store.finalizeSale('cash', received.value) }, store.posSubmitting ? '处理中…' : '确认收款'),
               ],
             }),
           ]
@@ -188,7 +190,23 @@ export const ScanModal = defineComponent({
               },
             }),
           ]),
-          h(ModalFoot, null, { default: () => h('button', { class: 'btn btn-ghost', onClick: store.closeModal }, '关闭') }),
+          h(ModalFoot, null, {
+            default: () => {
+              const t = selectPosTotals(store)
+              return [
+                h('button', { class: 'btn btn-ghost', onClick: store.closeModal }, '取消'),
+                h(
+                  'button',
+                  {
+                    class: 'btn btn-primary',
+                    disabled: store.posSubmitting || !store.posLines.length,
+                    onClick: () => store.finalizeSale(store.posPay, 0),
+                  },
+                  store.posSubmitting ? '处理中…' : `确认收款 ¥${money(t.payable)}`,
+                ),
+              ]
+            },
+          }),
         ],
       })
   },

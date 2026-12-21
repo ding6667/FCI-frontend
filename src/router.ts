@@ -16,6 +16,12 @@ const OrdersPage = defineAsyncComponent(() => import('@/pages/OrdersPage.vue'))
 const InventoryPage = defineAsyncComponent(() => import('@/pages/InventoryPage.vue'))
 const MembersPage = defineAsyncComponent(() => import('@/pages/MembersPage.vue'))
 
+/* 经营管理（商品/营销/采购/BI）管理页，按权限点显隐入口，独立分包 */
+const ProductManagePage = defineAsyncComponent(() => import('@/pages/manage/ProductManagePage.vue'))
+const MarketingManagePage = defineAsyncComponent(() => import('@/pages/manage/MarketingManagePage.vue'))
+const PurchaseManagePage = defineAsyncComponent(() => import('@/pages/manage/PurchaseManagePage.vue'))
+const BiDashboardPage = defineAsyncComponent(() => import('@/pages/manage/BiDashboardPage.vue'))
+
 /* 管理台（SYS 员工域）同样按页分包，只有拥有对应权限点的员工才会加载 */
 const EmployeesPage = defineAsyncComponent(() => import('@/pages/admin/EmployeesPage.vue'))
 const RolesPage = defineAsyncComponent(() => import('@/pages/admin/RolesPage.vue'))
@@ -44,6 +50,10 @@ const routes: RouteRecordRaw[] = [
       { path: 'orders', component: OrdersPage },
       { path: 'inventory', component: InventoryPage },
       { path: 'members', component: MembersPage },
+      { path: 'manage/products', component: ProductManagePage },
+      { path: 'manage/marketing', component: MarketingManagePage },
+      { path: 'manage/purchase', component: PurchaseManagePage },
+      { path: 'manage/bi', component: BiDashboardPage },
       { path: 'admin/approvals', component: ApprovalsPage },
       { path: 'admin/employees', component: EmployeesPage },
       { path: 'admin/roles', component: RolesPage },

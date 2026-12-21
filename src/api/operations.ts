@@ -478,7 +478,7 @@ const remoteProcessAfterSale = async (afterSale: AfterSale): Promise<AfterSale> 
 const remoteCreateTransfer = async (input: NewTransfer): Promise<Transfer> => {
   const transferNo = await bizRequest<string>('stk', {
     method: 'POST',
-    url: '/transfers',
+    url: '/contract/transfers',
     data: {
       fromStoreId: storeIdOf(input.fromStoreId),
       // 目标门店取页面门店下拉的真实 ID；未选择时按 0（不关联）提交，不再默认某门店
@@ -504,12 +504,12 @@ const remoteCreateTransfer = async (input: NewTransfer): Promise<Transfer> => {
 
 const remoteAdvanceTransfer = async (transfer: Transfer, action: 'ship' | 'receive'): Promise<Transfer> => {
   if (action === 'ship') {
-    await bizRequest('stk', { method: 'POST', url: `/transfers/${transfer.no}/ship` })
+    await bizRequest('stk', { method: 'POST', url: `/contract/transfers/${transfer.no}/ship` })
     return { ...transfer, status: '在途' }
   }
   await bizRequest('stk', {
     method: 'POST',
-    url: `/transfers/${transfer.no}/receive`,
+    url: `/contract/transfers/${transfer.no}/receive`,
     params: { receivedQty: transfer.qty },
   })
   return { ...transfer, status: '已完成' }
@@ -658,4 +658,105 @@ export const operationsApi: OperationsApi = {
   addInspection: withRemote('录入食安台账', remoteAddInspection, mockOperations.addInspection),
   renewLicense: withRemote('证照续期', remoteRenewLicense, mockOperations.renewLicense),
   closeShift: withRemote('交接班', remoteCloseShift, mockOperations.closeShift),
+}
+/* ----------------------------- 预订自提（store /reservations） ----------------------------- */
+
+const asRecordList = (value: unknown): Record<string, unknown>[] => {
+  if (Array.isArray(value)) return value as Record<string, unknown>[]
+  if (value && typeof value === 'object') {
+    const rec = value as Record<string, unknown>
+    for (const key of ['records', 'list', 'rows', 'content']) {
+      if (Array.isArray(rec[key])) return rec[key] as Record<string, unknown>[]
+    }
+  }
+  return []
+}
+
+const RESERVATION_STATUS: Record<number, Reservation['status']> = { 0: '待到货', 1: '待到货', 2: '待自提', 3: '已核销', 4: '待到货', 5: '待到货' }
+
+/** ReservationVO → Reservation（商品名/会员名由本地目录与会员补全；后端无这些快照字段） */
+const mapReservationVo = (vo: Record<string, unknown>): Reservation => {
+  const app = useAppStore()
+  const skuId = String(vo.skuId ?? '')
+  const memberId = String(vo.memberId ?? '')
+  const prod = app.products.find((p) => p.id === skuId)
+  const mem = app.members.find((m) => m.id === memberId)
+  const status = RESERVATION_STATUS[Number(vo.status)] ?? '待到货'
+  const deadline = String(vo.pickupDeadline ?? '')
+  const createTime = String(vo.createTime ?? '')
+  return {
+    id: String(vo.id ?? ''),
+    storeId: String(vo.storeId ?? ''),
+    memberId,
+    skuId,
+    orderId: vo.orderId ? String(vo.orderId) : undefined,
+    no: String(vo.bookNo ?? ''),
+    name: prod?.name ?? `SKU ${skuId}`,
+    icon: prod?.icon ?? 'gift',
+    member: mem?.name ?? '会员',
+    phone: mem?.mask ?? '',
+    qty: Number(vo.reserveQty ?? 0),
+    pickup: deadline ? deadline.slice(0, 16).replace('T', ' ') : '',
+    deposit: Number(vo.depositAmount ?? 0),
+    total: Number(vo.totalAmount ?? 0),
+    code: String(vo.pickupCode ?? ''),
+    status,
+    time: createTime ? createTime.slice(11, 16) : nowHM(),
+    pickupTime: status === '已核销' && createTime ? createTime.slice(11, 16) : undefined,
+  }
+}
+
+export const reservationApi = {
+  /** 列表：GET /reservations?storeId&status */
+  async list(params?: { storeId?: number; status?: number }): Promise<Reservation[]> {
+    if (!IS_API_MODE) return clone(RESERVATIONS)
+    const data = await bizRequest<unknown>('store', {
+      method: 'GET',
+      url: '/reservations',
+      params: { current: 1, size: 200, ...(params ?? {}) },
+    })
+    return asRecordList(data).map(mapReservationVo)
+  },
+
+  /** 创建：POST /reservations → 重新拉取以取回真实核销码/单号 */
+  async create(input: NewReservation): Promise<Reservation> {
+    if (!IS_API_MODE) return mockOperations.createReservation(input)
+    const createdId = await bizRequest<number>('store', {
+      method: 'POST',
+      url: '/reservations',
+      data: {
+        storeId: storeIdOf(input.storeId),
+        memberId: idNum(input.memberId),
+        skuId: idNum(input.skuId),
+        batchId: idNum(input.batchId),
+        reserveQty: input.qty,
+        totalAmount: input.total,
+        depositAmount: input.deposit,
+        pickupDeadline: toLocalDateTime(input.pickup),
+        status: input.status === '待自提' ? 2 : 1,
+      },
+    })
+    const list = await reservationApi.list({ storeId: storeIdOf(input.storeId) })
+    return list.find((r) => r.id === String(createdId)) ?? {
+      ...input,
+      id: String(createdId),
+      storeId: String(input.storeId ?? currentStoreId()),
+      skuId: String(input.skuId ?? ''),
+      no: String(createdId),
+      code: '',
+      time: nowHM(),
+    }
+  },
+
+  /** 核销：PUT /reservations/{id}/verify（body.orderId 关联转正订单，0 表示不关联） */
+  async verify(id: string, orderId: number): Promise<void> {
+    if (!IS_API_MODE) return
+    await bizRequest('store', { method: 'PUT', url: `/reservations/${Number(id)}/verify`, data: { orderId } })
+  },
+
+  /** 超时取消：PUT /reservations/{id}/cancel */
+  async cancel(id: string): Promise<void> {
+    if (!IS_API_MODE) return
+    await bizRequest('store', { method: 'PUT', url: `/reservations/${Number(id)}/cancel` })
+  },
 }

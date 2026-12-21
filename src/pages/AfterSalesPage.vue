@@ -1,17 +1,16 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import Icon from '@/components/Icon.vue'
 import ModalShell, { ModalFoot, ModalHead } from '@/components/ModalShell.vue'
 import OpsPage from '@/components/OpsPage.vue'
 import { LEVELS } from '@/lib/catalog'
 import { useAppStore } from '@/store/useAppStore'
-import { useOperationsStore } from '@/store/useOperationsStore'
 import type { AfterSale } from '@/types'
 
 const money = (value: number) => value.toFixed(2)
 
-const operations = useOperationsStore()
 const app = useAppStore()
+const afterSales = computed(() => app.afterSales)
 
 const open = ref(false)
 const order = ref('')
@@ -26,9 +25,9 @@ const error = ref('')
 
 const amount = computed(() => Math.round(paid.value * ratio.value / 100 * 100) / 100)
 const counts = computed(() => ({
-  pending: operations.afterSales.filter((item) => item.status === '待复检').length,
-  approval: operations.afterSales.filter((item) => item.status === '待审批').length,
-  refunded: operations.afterSales.filter((item) => item.status === '已退款').length,
+  pending: afterSales.value.filter((item) => item.status === '待复检').length,
+  approval: afterSales.value.filter((item) => item.status === '待审批').length,
+  refunded: afterSales.value.filter((item) => item.status === '已退款').length,
 }))
 
 const stats = computed(() => [
@@ -38,36 +37,35 @@ const stats = computed(() => [
   { label: '平均处理时长', value: 18, unit: '分钟' },
 ])
 
+onMounted(() => {
+  void app.loadAfterSales()
+})
+
 const submit = async () => {
   const member = app.members.find((item) => item.id === memberId.value)
   if (!order.value.trim() || !member || !proof.value || hours.value < 0 || paid.value <= 0 || ratio.value <= 0 || ratio.value > 100) {
     error.value = '请完整填写原订单、会员、凭证、金额与占比'
     return
   }
-  const linkedOrder = app.orders.find((item) => item.no === order.value.trim())
-  const created = await operations.createAfterSale({
-    order: order.value.trim(),
-    member: member.name,
-    level: member.level,
-    type: type.value,
-    paid: paid.value,
-    ratio: ratio.value / 100,
-    hours: hours.value,
-    restock: restock.value,
-    orderId: linkedOrder?.orderId,
-    memberId: member.id,
-    // 报损回写按原订单明细取真实商品与批次，无关联订单时才留空
-    skuId: linkedOrder?.items[0]?.skuId,
-    batchId: linkedOrder?.items[0]?.batchId,
-  })
-  open.value = false
-  error.value = ''
-  if (created.status === '待复检') await operations.processAfterSale(created.id)
-  app.showToast(
-    created.status === '已拒绝'
-      ? '已超过签收后 24 小时，拒绝受理并记录原因'
-      : `售后工单 ${created.no} 已受理，复检通过后原路退款`,
-  )
+  try {
+    const created = await app.createAfterSaleTicket({
+      order: order.value.trim(),
+      memberId: member.id,
+      type: type.value,
+      paid: paid.value,
+      ratio: ratio.value / 100,
+      hours: hours.value,
+      restock: restock.value,
+      proof: proof.value,
+    })
+    open.value = false
+    error.value = ''
+    if (created.status === '待复检') await app.processAfterSaleTicket(created.id)
+    app.showToast(`售后工单 ${created.no} 已受理，复检通过后原路退款`)
+  } catch (err) {
+    error.value = (err as Error).message || '受理失败，请重试'
+    app.showToast(error.value, true)
+  }
 }
 
 const confirmItem = ref<AfterSale | null>(null)
@@ -80,12 +78,26 @@ const processItem = async () => {
   if (!confirmItem.value) return
   const id = confirmItem.value.id
   confirmItem.value = null
-  const updated = await operations.processAfterSale(id)
-  app.showToast(
-    updated?.status === '已退款'
-      ? `快赔完成，¥${money(updated.amount)} 已原路退回`
-      : '赔付已提交退款审批，通过后原路退回',
-  )
+  try {
+    const updated = await app.processAfterSaleTicket(id)
+    app.showToast(
+      updated?.status === '已退款'
+        ? `快赔完成，¥${money(updated.amount)} 已原路退回`
+        : '赔付已提交退款审批，通过后原路退回',
+    )
+  } catch (err) {
+    app.showToast((err as Error).message || '退款处理失败，请重试', true)
+  }
+}
+
+/** 创建赔付单（POST /oms/compensations） */
+const createCompensationFor = async (item: AfterSale) => {
+  const reasonMap: Record<string, string> = { 坏果: 'BAD_FRUIT', 短重: 'SHORT_WEIGHT', 退换货: 'DAMAGE' }
+  try {
+    await app.createCompensation(item.id, item.amount, reasonMap[item.type] ?? 'BAD_FRUIT')
+  } catch (err) {
+    app.showToast((err as Error).message || '创建赔付单失败', true)
+  }
 }
 </script>
 
@@ -128,15 +140,15 @@ const processItem = async () => {
         <table class="data-table compact-table">
           <thead><tr><th>工单 / 原订单</th><th>会员 / 渠道</th><th>类型</th><th>申请金额</th><th>状态</th><th style="text-align: right">操作</th></tr></thead>
           <tbody>
-            <tr v-for="item in operations.afterSales" :key="item.id">
+            <tr v-for="item in afterSales" :key="item.id">
               <td><b>{{ item.no }}</b><span class="sub">{{ item.order }}</span></td>
               <td>{{ item.member }}<span class="sub">{{ LEVELS[item.level].short }} · {{ item.channel }}</span></td>
               <td>{{ item.type }}<span class="sub">签收 {{ item.hours }} 小时</span></td>
               <td><span class="num">¥{{ money(item.amount) }}</span><span class="sub">可赔 ¥{{ money(item.paid) }} · {{ Math.round(item.ratio * 100) }}%</span></td>
               <td><span :class="['tag', item.status === '已退款' ? 'tag-green' : item.status === '已拒绝' ? 'tag-red' : 'tag-amber']">{{ item.status }}</span></td>
-              <td><div class="row-actions"><button v-if="item.status === '待复检'" class="action-link" @click="askProcess(item)">复检处理</button><button v-else class="action-link" @click="app.showToast(`${item.no} · ${item.status}`)">详情</button></div></td>
+              <td><div class="row-actions"><button v-if="item.status === '待复检'" class="action-link" @click="askProcess(item)">复检处理</button><button class="action-link" @click="createCompensationFor(item)">创建赔付</button><button v-if="item.status !== '待复检'" class="action-link" @click="app.showToast(`${item.no} · ${item.status}`)">详情</button></div></td>
             </tr>
-            <tr v-if="!operations.afterSales.length">
+            <tr v-if="!afterSales.length">
               <td colspan="6"><div class="table-empty">暂无售后工单，点击右上角「受理售后」登记</div></td>
             </tr>
           </tbody>

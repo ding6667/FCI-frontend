@@ -25,3 +25,48 @@ export function calcPrice(params: { skuId: string | number; storeId: string | nu
 export function listEffectivePrice(params: { skuId: string | number; storeId: string | number }) {
   return bizRequest<unknown>('art', { method: 'GET', url: '/prices/effective', params })
 }
+/** 临期阶梯折价：POST /prices/near-expiry-discount（NearExpiryDiscountCmd：batchId/rate/approvalId） */
+export function applyNearExpiryDiscount(body: { batchId: number; rate: number; approvalId: number }) {
+  return bizRequest<unknown>('art', { method: 'POST', url: '/prices/near-expiry-discount', data: body })
+}
+/* ---------------- 商品管理（T7 管理端） ---------------- */
+export const saveProduct = (body: Record<string, unknown>) =>
+  bizRequest<unknown>('art', { method: 'POST', url: '/products', data: body })
+export const onShelfProduct = (id: string | number) =>
+  bizRequest<unknown>('art', { method: 'POST', url: `/products/${id}/on-shelf` })
+export const offShelfProduct = (id: string | number, reason = '') =>
+  bizRequest<unknown>('art', { method: 'POST', url: `/products/${id}/off-shelf`, params: { reason } })
+
+/* 分类 */
+export const listCategories = (parentId: string | number = 0) =>
+  bizRequest<unknown>('art', { method: 'GET', url: '/categories', params: { parentId } })
+export const saveCategory = (body: Record<string, unknown>) =>
+  bizRequest<unknown>('art', { method: 'POST', url: '/categories', data: body })
+
+/* SKU */
+export const listSkusByProduct = (productId: string | number) =>
+  bizRequest<unknown>('art', { method: 'GET', url: '/skus', params: { productId } })
+export const saveSku = (body: Record<string, unknown>) =>
+  bizRequest<unknown>('art', { method: 'POST', url: '/skus', data: body })
+export const onShelfSku = (id: string | number) =>
+  bizRequest<unknown>('art', { method: 'POST', url: `/skus/${id}/on-shelf` })
+export const offShelfSku = (id: string | number) =>
+  bizRequest<unknown>('art', { method: 'POST', url: `/skus/${id}/off-shelf` })
+
+/* 价格方案 */
+export const listPricePlans = (skuId: string | number) =>
+  bizRequest<unknown>('art', { method: 'GET', url: '/price-plans', params: { skuId } })
+export const savePricePlan = (body: Record<string, unknown>) =>
+  bizRequest<unknown>('art', { method: 'POST', url: '/price-plans', data: body })
+
+/* 分级标准（内部接口 /inner/art/grade-standards） */
+export const listGradeStandards = (categoryId: string | number) =>
+  bizRequest<unknown>('art', { method: 'GET', url: '/inner/art/grade-standards', params: { categoryId } })
+
+/* 促销活动 */
+export const listPromotions = (params?: Record<string, unknown>) =>
+  bizRequest<unknown>('art', { method: 'GET', url: '/promotions', params })
+export const savePromotion = (body: Record<string, unknown>) =>
+  bizRequest<unknown>('art', { method: 'POST', url: '/promotions', data: body })
+export const stopPromotion = (id: string | number) =>
+  bizRequest<unknown>('art', { method: 'POST', url: `/promotions/${id}/stop` })

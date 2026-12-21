@@ -1,20 +1,20 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import Icon from '@/components/Icon.vue'
 import ModalShell, { ModalFoot, ModalHead } from '@/components/ModalShell.vue'
 import OpsPage, { Timeline } from '@/components/OpsPage.vue'
-import { PRODUCTS } from '@/data/mock'
+import { reservationApi } from '@/api/operations'
 import { tint } from '@/lib/catalog'
 import { useAppStore } from '@/store/useAppStore'
-import { useOperationsStore } from '@/store/useOperationsStore'
+import type { Product, Reservation } from '@/types'
 
 const money = (value: number) => value.toFixed(2)
 
-const operations = useOperationsStore()
 const app = useAppStore()
+const reservations = ref<Reservation[]>([])
 
 const newOpen = ref(false)
-const productId = ref(PRODUCTS[0].id)
+const productId = ref(app.products[0]?.id ?? '')
 const memberId = ref(app.members[0]?.id ?? '')
 const qty = ref(1)
 const deposit = ref(10)
@@ -22,14 +22,26 @@ const pickup = ref('今日 18:00')
 const quickCode = ref('')
 const error = ref('')
 
-const product = computed(() => PRODUCTS.find((item) => item.id === productId.value) ?? PRODUCTS[0])
+const loadReservations = async () => {
+  try {
+    reservations.value = await reservationApi.list({ storeId: Number(app.currentStoreId) || 1 })
+  } catch (err) {
+    app.showToast(`预订单加载失败：${(err as Error).message}`, true)
+  }
+}
+onMounted(() => {
+  void loadReservations()
+})
+
+const EMPTY_PRODUCT = { id: '', name: '—', cat: '', price: 0, loose: false, batch: '', remain: 0, stock: '0', icon: 'gift', pinyin: '', barcode: '' } as Product
+const product = computed(() => app.products.find((item) => item.id === productId.value) ?? app.products[0] ?? EMPTY_PRODUCT)
 const member = computed(() => app.members.find((item) => item.id === memberId.value) ?? app.members[0])
 const total = computed(() => Math.round(product.value.price * qty.value * 100) / 100)
 const counts = computed(() => ({
-  waiting: operations.reservations.filter((item) => item.status === '待到货').length,
-  ready: operations.reservations.filter((item) => item.status === '待自提').length,
-  done: operations.reservations.filter((item) => item.status === '已核销').length,
-  deposit: operations.reservations.filter((item) => item.status === '待自提').reduce((sum, item) => sum + item.deposit, 0),
+  waiting: reservations.value.filter((item) => item.status === '待到货').length,
+  ready: reservations.value.filter((item) => item.status === '待自提').length,
+  done: reservations.value.filter((item) => item.status === '已核销').length,
+  deposit: reservations.value.filter((item) => item.status === '待自提').reduce((sum, item) => sum + item.deposit, 0),
 }))
 
 const stats = computed(() => [
@@ -52,48 +64,65 @@ const submitReservation = async () => {
     error.value = '定金不能超过商品合计'
     return
   }
-  const skuId = app.inventory.find((item) => item.name === product.value.name)?.skuId
+  const skuId = product.value.id
   const linkedOrder = app.orders.find(
     (item) => item.memberId === member.value.id && item.items.some((line) => line.skuId === skuId),
   )
-  const created = await operations.createReservation({
-    name: product.value.name,
-    icon: product.value.icon,
-    member: member.value.name,
-    phone: member.value.mask,
-    qty: qty.value,
-    pickup: pickup.value.trim(),
-    deposit: deposit.value,
-    total: total.value,
-    status: product.value.stock.startsWith('0') ? '待到货' : '待自提',
-    storeId: app.currentStoreId,
-    memberId: member.value.id,
-    skuId,
-    // 预订关联订单：按会员+商品匹配，核销时回写该订单
-    orderId: linkedOrder?.orderId,
-  })
-  newOpen.value = false
-  error.value = ''
-  app.showToast(`预订成功，取货码 ${created.code}，定金 ¥${money(created.deposit)}`)
+  try {
+    const created = await reservationApi.create({
+      name: product.value.name,
+      icon: product.value.icon,
+      member: member.value.name,
+      phone: member.value.mask,
+      qty: qty.value,
+      pickup: pickup.value.trim(),
+      deposit: deposit.value,
+      total: total.value,
+      status: product.value.stock.startsWith('0') ? '待到货' : '待自提',
+      storeId: app.currentStoreId,
+      memberId: member.value.id,
+      skuId,
+      orderId: linkedOrder?.orderId,
+    })
+    newOpen.value = false
+    error.value = ''
+    await loadReservations()
+    app.showToast(`预订成功，取货码 ${created.code || '—'}，定金 ¥${money(created.deposit)}`)
+  } catch (err) {
+    error.value = (err as Error).message || '预订失败，请重试'
+    app.showToast(error.value, true)
+  }
 }
 
 const verifyQuick = async () => {
-  const target = operations.reservations.find((item) => item.code === quickCode.value.trim() && item.status === '待自提')
+  const target = reservations.value.find((item) => item.code === quickCode.value.trim() && item.status === '待自提')
   if (!target) {
     app.showToast('取货码无效或订单不是待自提状态', true)
     return
   }
-  const updated = await operations.verifyReservation(target.id, quickCode.value.trim())
-  if (!updated) {
-    app.showToast('核销失败，请重新核对取货码', true)
+  const linkedOrder = target.orderId ? app.orders.find((o) => o.orderId === target.orderId) : undefined
+  try {
+    await reservationApi.verify(target.id, linkedOrder ? Number(linkedOrder.orderId) : 0)
+  } catch (err) {
+    app.showToast(`核销失败：${(err as Error).message}`, true)
     return
   }
+  if (linkedOrder) {
+    try {
+      await app.verifyPickupOrder(linkedOrder.no, target.code)
+    } catch (err) {
+      app.showToast(`订单自提核销未完成：${(err as Error).message}`, true)
+    }
+  }
+  await loadReservations()
   quickCode.value = ''
-  app.showToast(`${updated.member} 已取货，尾款 ¥${money(Math.max(0, updated.total - updated.deposit))} 已结清`)
+  app.showToast(`${target.member} 已取货，尾款 ¥${money(Math.max(0, target.total - target.deposit))} 已结清`)
 }
 
-const notifyItem = async (item: { id: string; member: string }) => {
-  await operations.notifyReservation(item.id)
+const notifyItem = async (item: Reservation) => {
+  // 后端 /reservations 未提供到货通知接口，此处本地置为待自提并提示（详见汇报缺口）
+  const target = reservations.value.find((r) => r.id === item.id)
+  if (target) target.status = '待自提'
   app.showToast(`已通知 ${item.member}：商品到货`)
 }
 </script>
@@ -125,7 +154,7 @@ const notifyItem = async (item: { id: string; member: string }) => {
       <section class="panel ops-panel">
         <div class="panel-head"><div><div class="panel-title"><em>03</em>今日取货</div></div></div>
         <div class="panel-body">
-          <Timeline :items="operations.reservations.slice(0, 4).map((item) => ({ title: `${item.name} · ${item.status}`, sub: `${item.member} · ${item.pickup}${item.time ? ` · ${item.time}` : ''}`, pending: item.status !== '已核销' }))" />
+          <Timeline :items="reservations.slice(0, 4).map((item) => ({ title: `${item.name} · ${item.status}`, sub: `${item.member} · ${item.pickup}${item.time ? ` · ${item.time}` : ''}`, pending: item.status !== '已核销' }))" />
         </div>
       </section>
     </template>
@@ -136,7 +165,7 @@ const notifyItem = async (item: { id: string; member: string }) => {
         <table class="data-table compact-table">
           <thead><tr><th>预订单 / 商品</th><th>会员</th><th>取货时间</th><th>定金 / 尾款</th><th>状态</th><th style="text-align: right">操作</th></tr></thead>
           <tbody>
-            <tr v-for="item in operations.reservations" :key="item.id">
+            <tr v-for="item in reservations" :key="item.id">
               <td><div class="table-prod"><span class="thumb" :style="{ background: tint(item.icon) }"><Icon :name="'fruit-' + item.icon" /></span><div><b>{{ item.name }} ×{{ item.qty }}</b><span>{{ item.no }} · {{ item.time }}</span></div></div></td>
               <td>{{ item.member }}<span class="sub">{{ item.phone }}</span></td>
               <td>{{ item.pickup }}</td>
@@ -158,7 +187,7 @@ const notifyItem = async (item: { id: string; member: string }) => {
       <ModalHead kicker="NEW RESERVATION" title="新建预订自提" sub="缺货商品可先预订，到货后通知顾客并生成取货码。" :on-close="() => newOpen = false" />
       <div class="modal-body">
         <div class="form-grid">
-          <label><span class="field-label">预订商品</span><select class="field" v-model="productId"><option v-for="item in PRODUCTS" :key="item.id" :value="item.id">{{ item.name }}</option></select></label>
+          <label><span class="field-label">预订商品</span><select class="field" v-model="productId"><option v-for="item in app.products" :key="item.id" :value="item.id">{{ item.name }}</option></select></label>
           <label><span class="field-label">会员</span><select class="field" v-model="memberId"><option v-for="item in app.members" :key="item.id" :value="item.id">{{ item.name }} · {{ item.mask }}</option></select></label>
           <label><span class="field-label">数量</span><input class="field" type="number" min="1" v-model.number="qty" /></label>
           <label><span class="field-label">预收定金</span><input class="field" type="number" min="0" step="0.01" v-model.number="deposit" /></label>

@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import Icon from '@/components/Icon.vue'
 import ModalShell, { ModalFoot, ModalHead } from '@/components/ModalShell.vue'
 import OpsPage from '@/components/OpsPage.vue'
 import { useAppStore } from '@/store/useAppStore'
 import { useOperationsStore } from '@/store/useOperationsStore'
+import { listWasteRecords } from '@/api/biz/stk'
+import { listGoodsReceipts } from '@/api/biz/pur'
 import type { License } from '@/types'
 
 type LedgerTab = 'license' | 'purchase' | 'inspection' | 'loss' | 'cold'
@@ -22,6 +24,23 @@ const money = (value: number) => value.toFixed(2)
 const operations = useOperationsStore()
 const app = useAppStore()
 
+type LedgerRec = Record<string, unknown>
+const toList = (v: unknown): LedgerRec[] => {
+  if (Array.isArray(v)) return v as LedgerRec[]
+  const r = v as Record<string, unknown>
+  if (r && Array.isArray(r.records)) return r.records as LedgerRec[]
+  return []
+}
+const wasteRecords = ref<LedgerRec[]>([])
+const goodsReceipts = ref<LedgerRec[]>([])
+const loadLedgers = async () => {
+  try { wasteRecords.value = toList(await listWasteRecords({ storeId: Number(app.currentStoreId) || 1 })) }
+  catch (e) { wasteRecords.value = []; app.showToast(`损耗台账加载失败：${(e as Error).message}`, true) }
+  try { goodsReceipts.value = toList(await listGoodsReceipts({ current: 1, size: 100 })) }
+  catch (e) { goodsReceipts.value = []; app.showToast(`进货台账加载失败：${(e as Error).message}`, true) }
+}
+onMounted(loadLedgers)
+
 const tab = ref<LedgerTab>('license')
 const inspectionOpen = ref(false)
 const inspectionType = ref('晨间卫生')
@@ -37,14 +56,14 @@ const stats = computed(() => ({
   valid: operations.licenses.filter((item) => item.status === '有效').length,
   expiring: operations.licenses.filter((item) => item.days <= 30 || item.status === '临期').length,
   alerts: operations.coldRecords.filter((item) => item.result === '异常').length,
-  loss: operations.lossLedger.reduce((sum, item) => sum + item.amount, 0),
+  loss: wasteRecords.value.reduce((sum, item) => sum + Number(item.wasteAmount || 0), 0),
 }))
 
 const count = computed(() =>
   tab.value === 'license' ? operations.licenses.length
-    : tab.value === 'purchase' ? operations.receiving.length
+    : tab.value === 'purchase' ? goodsReceipts.value.length
       : tab.value === 'inspection' ? operations.inspections.length
-        : tab.value === 'loss' ? operations.lossLedger.length
+        : tab.value === 'loss' ? wasteRecords.value.length
           : operations.coldRecords.length,
 )
 
@@ -152,13 +171,14 @@ const submitRenew = async () => {
               </tr>
             </template>
             <template v-else-if="tab === 'purchase'">
-              <tr v-for="item in operations.receiving" :key="item.id">
-                <td><b>{{ item.name }}</b><span class="sub">{{ item.no }}</span></td>
-                <td>{{ item.supplier }}</td>
-                <td><span :class="['doc-chip', item.cert ? 'ok' : 'bad']">{{ item.cert ? '齐全' : '缺失' }}</span></td>
-                <td>{{ item.actual ?? '—' }} {{ item.unit }}</td>
-                <td><span :class="['tag', item.status === '已入库' ? 'tag-green' : 'tag-amber']">{{ item.status }}</span></td>
+              <tr v-for="item in goodsReceipts" :key="String(item.id)">
+                <td><b>{{ String(item.receiptNo ?? '—') }}</b><span class="sub">PO {{ String(item.poId ?? '—') }}</span></td>
+                <td>{{ String(item.supplierName ?? '—') }}</td>
+                <td><span :class="['doc-chip', Number(item.certCheckStatus) === 1 ? 'ok' : 'bad']">{{ Number(item.certCheckStatus) === 1 ? '齐全' : '待核' }}</span></td>
+                <td>{{ String(item.totalNetWeight ?? '—') }}</td>
+                <td><span :class="['tag', Number(item.status) === 1 ? 'tag-green' : 'tag-amber']">{{ Number(item.status) === 1 ? '已入库' : '待验收' }}</span></td>
               </tr>
+              <tr v-if="!goodsReceipts.length"><td colspan="5"><div class="table-empty">暂无进货验收记录</div></td></tr>
             </template>
             <template v-else-if="tab === 'inspection'">
               <tr v-for="item in operations.inspections" :key="item.id">
@@ -170,13 +190,14 @@ const submitRenew = async () => {
               </tr>
             </template>
             <template v-else-if="tab === 'loss'">
-              <tr v-for="item in operations.lossLedger" :key="item.id">
-                <td><b>{{ item.name }}</b><span class="sub">{{ item.time }}</span></td>
-                <td>{{ item.batch }}</td>
-                <td>{{ item.qty }} {{ item.unit }}</td>
-                <td class="num">¥{{ money(item.amount) }}</td>
-                <td>{{ item.reason }}<span class="sub">{{ item.approval }}</span></td>
+              <tr v-for="item in wasteRecords" :key="String(item.id)">
+                <td><b>{{ String(item.wasteNo ?? '—') }}</b><span class="sub">{{ String(item.occurTime ?? '') }}</span></td>
+                <td>{{ String(item.batchId ?? '—') }}</td>
+                <td>{{ String(item.wasteQty ?? '—') }}</td>
+                <td class="num">¥{{ money(Number(item.wasteAmount || 0)) }}</td>
+                <td>{{ String(item.reasonCode ?? '—') }}<span class="sub">审批 {{ String(item.approvalId ?? '—') }}</span></td>
               </tr>
+              <tr v-if="!wasteRecords.length"><td colspan="5"><div class="table-empty">暂无损耗台账记录</div></td></tr>
             </template>
             <template v-else>
               <tr v-for="item in operations.coldRecords" :key="item.id">

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import Icon from '@/components/Icon.vue'
-import { PRODUCTS } from '@/data/mock'
 import { tint } from '@/lib/catalog'
 import { useAppStore } from '@/store/useAppStore'
 import type { Product } from '@/types'
@@ -10,7 +9,7 @@ const emit = defineEmits<{ (e: 'pick', pid: string): void }>()
 const store = useAppStore()
 
 const list = computed(() =>
-  PRODUCTS.filter((p) => {
+  store.products.filter((p) => {
     const catOK = store.posCategory === '全部' || p.cat === store.posCategory
     const kwOK =
       !store.posSearch ||
