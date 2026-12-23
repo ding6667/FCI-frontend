@@ -3,7 +3,7 @@
     <div class="page-head">
       <div>
         <p class="eyebrow">AUDIT TRAIL · SYS #23</p>
-        <h1 class="page-title">操作日志。</h1>
+        <h1 class="page-title">操作日志</h1>
         <p class="page-desc">
           只读、不可编辑、不可删除。敏感动作的「谁、何时、改了什么」都落在这里，是门店对账与追责的依据。
         </p>

@@ -236,7 +236,7 @@ async function submitPatch() {
     <div class="page-head">
       <div>
         <p class="eyebrow">HR · ATTENDANCE</p>
-        <h1 class="page-title">考勤。</h1>
+        <h1 class="page-title">考勤</h1>
         <p class="page-desc">
           按日汇总应出勤与实际出勤：迟到、早退、旷工、加班逐项核算，支持导入原始打卡与人工修正。
         </p>

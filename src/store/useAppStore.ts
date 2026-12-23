@@ -526,7 +526,9 @@ export const useAppStore = defineStore('app', () => {
 
   const signOut = () => {
     if (IS_API_MODE) {
-      void apiLogout().catch(() => clearTokens())
+      // apiLogout 内部先读取 refreshToken 再请求，随后同步清本地令牌，避免整页跳转后又被 restoreSession 恢复
+      void apiLogout().catch(() => {})
+      clearTokens()
     }
     loggedIn.value = false
     // 退出后清空身份，避免登录页或下一班次残留上一个人的姓名
@@ -534,6 +536,10 @@ export const useAppStore = defineStore('app', () => {
     modal.value = null
     permissions.value = IS_API_MODE ? [] : DEMO_PERMISSIONS
     approvalLimit.value = 0
+    // 退出登录必须回到登录页；SPA 内未清路由时仅清状态会停留在 /app
+    if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+      window.location.replace('/login')
+    }
   }
 
   const restoreSession = async () => {
@@ -820,12 +826,13 @@ export const useAppStore = defineStore('app', () => {
     }
 
     try {
+      const has = (code: string) => permissions.value.includes(code)
       const [membersData, skusData, inventoryData, batchesData, ordersData] = await Promise.all([
-        settle('会员', () => listMembers({ current: 1, size: 200 })),
-        settle('商品', () => listSkus({ pageNo: 1, pageSize: 500 })),
-        settle('库存', () => listInventory()),
-        settle('批次', () => listBatches()),
-        settle('订单', () => listOrders({ page: 1, size: 200 })),
+        has('member:view') ? settle('会员', () => listMembers({ current: 1, size: 200 })) : Promise.resolve(undefined),
+        has('art:sku:view') ? settle('商品', () => listSkus({ pageNo: 1, pageSize: 500 })) : Promise.resolve(undefined),
+        has('stk:inventory:view') ? settle('库存', () => listInventory()) : Promise.resolve(undefined),
+        has('stk:batch:view') ? settle('批次', () => listBatches()) : Promise.resolve(undefined),
+        has('oms:order:view') ? settle('订单', () => listOrders({ page: 1, size: 200 })) : Promise.resolve(undefined),
       ])
 
       const skus = buildSkuMap(skusData)

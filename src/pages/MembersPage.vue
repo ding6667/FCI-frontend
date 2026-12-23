@@ -46,7 +46,7 @@ const onSearchEnter = () => {
     <div class="page-head">
       <div>
         <p class="eyebrow">MEMBER DESK · BR-04 / BR-31</p>
-        <h1 class="page-title">会员。</h1>
+        <h1 class="page-title">会员</h1>
         <p class="page-desc">
           线上线下共用同一会员账户；门店可代注册、查权益、发券，手机号全局唯一并脱敏展示。
         </p>

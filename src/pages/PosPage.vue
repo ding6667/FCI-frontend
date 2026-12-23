@@ -111,7 +111,7 @@ const onSearchEnter = () => {
     <div class="pos-head">
       <div>
         <p class="eyebrow">COUNTER · {{ store.storeName }} · {{ store.employee.name || '当班收银' }}</p>
-        <h1 class="page-title">收银台。</h1>
+        <h1 class="page-title">收银台</h1>
         <p class="page-desc">称重 → 识别会员 → 优惠计算 → 收款 → 出小票。离线现金可收，联网后自动补传。</p>
       </div>
       <div class="pos-status">

@@ -66,7 +66,7 @@ const statusCls = (status: string) =>
     <div class="page-head">
       <div>
         <p class="eyebrow">EXPIRY CONTROL · BR-05 / BR-13 / BR-14</p>
-        <h1 class="page-title">临期处置。</h1>
+        <h1 class="page-title">临期处置</h1>
         <p class="page-desc">
           按剩余效期分档处置，折后价不得低于成本保护线；低于成本线的折价需店长审批后生效。
         </p>

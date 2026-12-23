@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import Icon from '@/components/Icon.vue'
 import {
   listCategories, saveCategory,
@@ -24,7 +25,14 @@ const str = (v: unknown, d = '') => (v === null || v === undefined ? d : String(
 const store = useAppStore()
 const STATUS: Record<number, string> = { 0: '草稿', 1: '在库', 2: '销售中', 3: '已下架' }
 
-const tab = ref<'products' | 'categories' | 'pricing'>('products')
+const route = useRoute()
+const TAB_KEYS = ['products', 'categories', 'pricing'] as const
+const initialTab = TAB_KEYS.includes(String(route.query.tab) as typeof TAB_KEYS[number])
+  ? String(route.query.tab) as typeof TAB_KEYS[number] : 'products'
+const tab = ref<'products' | 'categories' | 'pricing'>(initialTab)
+watch(() => route.query.tab, (v) => {
+  if (TAB_KEYS.includes(String(v) as typeof TAB_KEYS[number])) tab.value = String(v) as typeof TAB_KEYS[number]
+})
 const loading = ref(false)
 
 /* ---------------- 商品 ---------------- */
@@ -138,7 +146,7 @@ onMounted(async () => { await loadCategories(); await loadProducts() })
     <div class="page-head">
       <div>
         <p class="eyebrow">PRODUCT MASTER · BR-01 / BR-09</p>
-        <h1 class="page-title">商品维护。</h1>
+        <h1 class="page-title">商品维护</h1>
         <p class="page-desc">商品档案、分类、SKU 与价格方案统一维护；上架方可销售，价格方案按类型生效。</p>
       </div>
       <div class="page-actions">

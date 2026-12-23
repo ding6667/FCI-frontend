@@ -5,7 +5,7 @@ import { IS_API_MODE } from '@/api/env'
 import Icon from '@/components/Icon.vue'
 import { useAppStore } from '@/store/useAppStore'
 
-const STORES = ['望江路店 · A01', '玉林路店 · B02', '春熙路店 · C01']
+const STORES = ['桂林中山店 · GX001', '城南店 · S002', '城北店 · S003']
 const PHONE_RE = /^1[3-9]\d{9}$/
 
 /** 秒 → m:ss，用于锁定倒计时展示 */
@@ -133,12 +133,24 @@ const submitActivate = () => {
   staffId.value = id
 }
 
-const fillDemo = () => {
-  staffId.value = '1001'
+const DEMO_ACCOUNTS = [
+  { empNo: '1005', name: '系统管理员', role: '系统管理员', store: '总部', storeIndex: 0 },
+  { empNo: '1001', name: '陈店长', role: '店长', store: '桂林中山店', storeIndex: 0 },
+  { empNo: '1007', name: '吴强', role: '店长 / 区域督导', store: '城北店', storeIndex: 2 },
+  { empNo: '1006', name: '周敏', role: '店长', store: '城南店', storeIndex: 1 },
+  { empNo: '1003', name: '王值班', role: '值班经理', store: '桂林中山店', storeIndex: 0 },
+  { empNo: '1004', name: '赵仓管', role: '仓管', store: '城南店', storeIndex: 1 },
+  { empNo: '1010', name: '冯雪', role: '收银员', store: '城北店', storeIndex: 2 },
+  { empNo: '1017', name: '陈静', role: '人事专员', store: '总部', storeIndex: 0 },
+  { empNo: '1014', name: '黄丽', role: '果切加工', store: '桂林中山店', storeIndex: 0 },
+]
+
+const fillAccount = (account: (typeof DEMO_ACCOUNTS)[number]) => {
+  staffId.value = account.empNo
   password.value = '123456'
-  branch.value = STORES[0]
+  branch.value = STORES[account.storeIndex] ?? STORES[0]
   errors.value = {}
-  store.showToast('演示账号已填入，点击「进入门店作业台」')
+  store.showToast(`已填入 ${account.empNo} ${account.name}（统一密码 123456），点击「进入门店作业台」`)
 }
 </script>
 
@@ -202,7 +214,7 @@ const fillDemo = () => {
     <div class="login-panel">
       <div class="login-card">
         <p class="eyebrow">STORE ACCESS · EMPLOYEE ONLY</p>
-        <h2 class="login-title">员工通道。</h2>
+        <h2 class="login-title">员工通道</h2>
         <p class="login-desc">登录后按岗位权限进入作业台；改价、报损、退款等敏感操作需值班经理授权。</p>
 
         <div class="auth-tabs">
@@ -262,11 +274,26 @@ const fillDemo = () => {
           </button>
 
           <div class="login-demo">
-            <p>
-              <b>DEMO · 工号 1001 / 密码 123456</b>
-              示例账号：工号 1001 / 口令 123456，登录后显示当前登录人
-            </p>
-            <button type="button" @click="fillDemo">填入演示账号 →</button>
+            <div class="login-demo-head">
+              <b>测试账号 · 点击直接填入</b>
+              <span>统一密码 123456</span>
+            </div>
+            <div class="demo-account-list">
+              <button
+                v-for="account in DEMO_ACCOUNTS"
+                :key="account.empNo"
+                type="button"
+                class="demo-account"
+                @click="fillAccount(account)"
+              >
+                <span class="demo-avatar">{{ account.name.slice(0, 1) }}</span>
+                <span class="demo-main">
+                  <b>{{ account.name }}</b>
+                  <small>{{ account.empNo }} · {{ account.role }}</small>
+                </span>
+                <span class="demo-store">{{ account.store }}</span>
+              </button>
+            </div>
           </div>
           <p class="login-help">遇到账号问题请联系区域管理员 · 密码错误 5 次锁定 10 分钟</p>
         </form>

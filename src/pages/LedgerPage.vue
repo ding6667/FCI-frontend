@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import Icon from '@/components/Icon.vue'
 import ModalShell, { ModalFoot, ModalHead } from '@/components/ModalShell.vue'
 import OpsPage from '@/components/OpsPage.vue'
@@ -41,7 +42,14 @@ const loadLedgers = async () => {
 }
 onMounted(loadLedgers)
 
-const tab = ref<LedgerTab>('license')
+const route = useRoute()
+const LEDGER_TAB_KEYS: LedgerTab[] = ['license', 'purchase', 'inspection', 'loss', 'cold']
+const initialLedgerTab = LEDGER_TAB_KEYS.includes(String(route.query.tab) as LedgerTab)
+  ? String(route.query.tab) as LedgerTab : 'license'
+const tab = ref<LedgerTab>(initialLedgerTab)
+watch(() => route.query.tab, (v) => {
+  if (LEDGER_TAB_KEYS.includes(String(v) as LedgerTab)) tab.value = String(v) as LedgerTab
+})
 const inspectionOpen = ref(false)
 const inspectionType = ref('晨间卫生')
 const inspectionResult = ref<'合格' | '异常'>('合格')

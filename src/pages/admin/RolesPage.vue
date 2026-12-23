@@ -3,7 +3,7 @@
     <div class="page-head">
       <div>
         <p class="eyebrow">ROLE &amp; GRANT · SYS #13 — #18</p>
-        <h1 class="page-title">角色授权。</h1>
+        <h1 class="page-title">角色授权</h1>
         <p class="page-desc">
           角色是权限点的集合，权限点只有一套字典。给角色勾选权限 → 员工绑角色 → 菜单与按钮按权限码显隐。
         </p>

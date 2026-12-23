@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import Icon from '@/components/Icon.vue'
 import { listCouponTemplates, createCouponTemplate, stopCouponTemplate } from '@/api/biz/crm'
 import { listPromotions, savePromotion, stopPromotion } from '@/api/biz/art'
@@ -18,7 +19,10 @@ const num = (v: unknown, d = 0) => { const n = Number(v); return Number.isFinite
 const str = (v: unknown, d = '') => (v === null || v === undefined ? d : String(v))
 
 const store = useAppStore()
-const tab = ref<'coupons' | 'promotions'>('coupons')
+const route = useRoute()
+const initialTab = route.query.tab === 'promotions' ? 'promotions' : 'coupons'
+const tab = ref<'coupons' | 'promotions'>(initialTab)
+watch(() => route.query.tab, (v) => { tab.value = v === 'promotions' ? 'promotions' : 'coupons' })
 const loading = ref(false)
 const COUPON_STATUS: Record<number, string> = { 0: '草稿', 1: '发放中', 2: '已停发', 3: '已结束' }
 const PROMO_STATUS: Record<number, string> = { 0: '草稿', 1: '进行中', 2: '已停用', 3: '已结束' }
@@ -90,7 +94,7 @@ onMounted(async () => { await loadCoupons(); await loadPromotions() })
     <div class="page-head">
       <div>
         <p class="eyebrow">MARKETING · BR-04 / MKT</p>
-        <h1 class="page-title">营销管理。</h1>
+        <h1 class="page-title">营销管理</h1>
         <p class="page-desc">券模板与促销活动统一维护；停发/停用后不再对外发放与生效。</p>
       </div>
       <div class="page-actions"><button class="btn btn-ghost" @click="loadCoupons(); loadPromotions()"><Icon name="i-refresh" />刷新</button></div>

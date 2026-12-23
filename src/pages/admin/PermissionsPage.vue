@@ -3,7 +3,7 @@
     <div class="page-head">
       <div>
         <p class="eyebrow">PERMISSION CATALOG · SYS #18</p>
-        <h1 class="page-title">权限点。</h1>
+        <h1 class="page-title">权限点</h1>
         <p class="page-desc">
           权限字典是服务端下发的固定集合，前端只读。页面拿权限码做显隐，不硬编码角色名。
         </p>

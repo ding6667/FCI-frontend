@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import Icon from '@/components/Icon.vue'
 import {
   listPurchaseOrders, createPurchaseOrder, releasePurchaseOrder, replenishSuggestions,
@@ -22,7 +23,14 @@ const nowDateTime = () => { const d = new Date(); const p = (n: number) => Strin
 const today = () => nowDateTime().slice(0, 10)
 
 const store = useAppStore()
-const tab = ref<'po' | 'supplier' | 'receipt' | 'replenish'>('po')
+const route = useRoute()
+const TAB_KEYS = ['po', 'supplier', 'receipt', 'replenish'] as const
+const initialTab = TAB_KEYS.includes(String(route.query.tab) as typeof TAB_KEYS[number])
+  ? String(route.query.tab) as typeof TAB_KEYS[number] : 'po'
+const tab = ref<'po' | 'supplier' | 'receipt' | 'replenish'>(initialTab)
+watch(() => route.query.tab, (v) => {
+  if (TAB_KEYS.includes(String(v) as typeof TAB_KEYS[number])) tab.value = String(v) as typeof TAB_KEYS[number]
+})
 const loading = ref(false)
 const PO_STATUS: Record<number, string> = { 0: '草稿', 1: '待审批', 2: '已下达', 3: '部分到货', 4: '已完成', 5: '已关闭', 6: '已作废' }
 
@@ -61,6 +69,7 @@ const releasePo = async (row: Rec) => {
 const supplierForm = reactive<Rec>({ supplierType: 1, creditDays: 30, coopStatus: 1, auditStatus: 1 })
 const showSupplierForm = ref(false)
 const loadSuppliers = async () => {
+  if (!store.can('pur:supplier:view')) { suppliers.value = []; return }
   try { suppliers.value = listOf(await listSuppliers({ current: 1, size: 100 })) }
   catch (e) { suppliers.value = []; store.showToast(`供应商加载失败：${(e as Error).message}`, true) }
 }
@@ -117,7 +126,7 @@ onMounted(async () => { await loadSuppliers(); await loadPo(); await loadReceipt
     <div class="page-head">
       <div>
         <p class="eyebrow">PURCHASE · REQ-SCM</p>
-        <h1 class="page-title">采购管理。</h1>
+        <h1 class="page-title">采购管理</h1>
         <p class="page-desc">采购单、供应商、到货验收与补货建议一站式处理；验收合格后入库并同步可售。</p>
       </div>
       <div class="page-actions"><button class="btn btn-ghost" @click="loadPo(); loadSuppliers(); loadReceipts()"><Icon name="i-refresh" />刷新</button></div>

@@ -86,7 +86,7 @@ const refreshTasks = async () => {
     <div class="page-head">
       <div>
         <p class="eyebrow">FULFILLMENT · BR-11 / BR-15 / BR-19</p>
-        <h1 class="page-title">订单履约。</h1>
+        <h1 class="page-title">订单履约</h1>
         <p class="page-desc">
           按承诺时间推进拣货、打包与交接；散称商品实称后差额多退少不补，拣货按近效期批次优先。
         </p>

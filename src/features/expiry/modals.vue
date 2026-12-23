@@ -34,7 +34,7 @@ export const BatchDiscountModal = defineComponent({
       const discountAmount = round2((batch.price - newPrice) * batch.stock)
       const autoPass = discountAmount <= store.approvalLimit
 
-      return h(ModalShell, { onClose: store.closeModal, width: 'min(480px,100%)' }, {
+      return h(ModalShell, { onClose: store.closeModal, width: 'min(680px,100%)' }, {
         default: () => [
           h(ModalHead, {
             kicker: 'NEAR EXPIRY · BR-05 / BR-14',
@@ -123,7 +123,7 @@ export const BatchCutModal = defineComponent({
     return () => {
       const batch = b.value
       if (!batch) return null
-      return h(ModalShell, { onClose: store.closeModal, width: 'min(480px,100%)' }, {
+      return h(ModalShell, { onClose: store.closeModal, width: 'min(680px,100%)' }, {
         default: () => [
           h(ModalHead, {
             kicker: 'RE-PROCESS',
@@ -184,7 +184,7 @@ export const BatchWasteModal = defineComponent({
       if (!batch) return null
       const loss = round2(batch.cost * batch.stock)
       const autoPass = loss <= store.approvalLimit
-      return h(ModalShell, { onClose: store.closeModal, width: 'min(480px,100%)' }, {
+      return h(ModalShell, { onClose: store.closeModal, width: 'min(680px,100%)' }, {
         default: () => [
           h(ModalHead, {
             kicker: 'WASTE · BR-07',

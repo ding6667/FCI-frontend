@@ -3,7 +3,7 @@
     <div class="page-head">
       <div>
         <p class="eyebrow">STAFF · SYS #4 — #12</p>
-        <h1 class="page-title">员工。</h1>
+        <h1 class="page-title">员工</h1>
         <p class="page-desc">
           工号即身份：登录、审批额度、操作留痕都挂在同一条档案上。离职为终态，冻结可逆。
         </p>

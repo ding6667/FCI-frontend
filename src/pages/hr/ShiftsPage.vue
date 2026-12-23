@@ -176,7 +176,7 @@ async function doDelete() {
     <div class="page-head">
       <div>
         <p class="eyebrow">HR · SHIFT</p>
-        <h1 class="page-title">班次。</h1>
+        <h1 class="page-title">班次</h1>
         <p class="page-desc">
           班次定义了上班区间与休息时长，排班按班次落位，考勤按班次核算应出勤。停用前请确认不再新排。
         </p>

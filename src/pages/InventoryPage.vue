@@ -53,7 +53,7 @@ const nearExpiry = computed(() => nearBatches.value.size)
     <div class="page-head">
       <div>
         <p class="eyebrow">INVENTORY · BR-03 / BR-10 / BR-18</p>
-        <h1 class="page-title">库存批次。</h1>
+        <h1 class="page-title">库存批次</h1>
         <p class="page-desc">
           以「SKU + 批次 + 库位」为最小单位；可用量 = 在库量 − 锁定量，任何操作不产生负库存。
         </p>

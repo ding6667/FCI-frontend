@@ -110,29 +110,31 @@ export const useAdminStore = defineStore('admin', () => {
   /** 最近一次加载失败的原因，页面据此提示「后端未启动」 */
   const loadError = ref<string | null>(null)
 
-  const refresh = async () => {
+  const refresh = async (permissions: string[] = []) => {
     if (!IS_API_MODE) return
     loading.value = true
     loadError.value = null
-    // 每个接口独立结算：某一域无权限（403）不应让其余管理数据一起加载失败
-    const [empR, roleR, treeR, approvalR, logR] = await Promise.allSettled([
-      apiEmployeesPage({ current: 1, size: 200 }),
-      apiRolesPage({ current: 1, size: 100 }),
-      apiPermissionTree(),
-      approvalPage({ current: 1, size: 200 }),
-      apiOperationLogsPage({ current: 1, size: 200 }),
-    ])
+    const can = (code: string) => permissions.includes(code)
+    // 按当前角色权限按需加载；无权限的接口不发起，避免 403 污染控制台与错误提示。
+    const tasks: Promise<unknown>[] = [
+      can('employee:list') ? apiEmployeesPage({ current: 1, size: 200 }) : Promise.resolve(null),
+      can('role:list') ? apiRolesPage({ current: 1, size: 100 }) : Promise.resolve(null),
+      can('perm:list') ? apiPermissionTree() : Promise.resolve(null),
+      can('approval:list') ? approvalPage({ current: 1, size: 200 }) : Promise.resolve(null),
+      can('audit:read') ? apiOperationLogsPage({ current: 1, size: 200 }) : Promise.resolve(null),
+    ]
+    const [empR, roleR, treeR, approvalR, logR] = await Promise.allSettled(tasks)
     const errors: string[] = []
-    if (empR.status === 'fulfilled') employees.value = empR.value.records
-    else errors.push(`员工：${errorText(empR.reason)}`)
-    if (roleR.status === 'fulfilled') roles.value = roleR.value.records
-    else errors.push(`角色：${errorText(roleR.reason)}`)
-    if (treeR.status === 'fulfilled') permissions.value = treeR.value
-    else errors.push(`权限树：${errorText(treeR.reason)}`)
-    if (approvalR.status === 'fulfilled') approvals.value = approvalR.value.records
-    else errors.push(`审批：${errorText(approvalR.reason)}`)
-    if (logR.status === 'fulfilled') logs.value = logR.value.records
-    else errors.push(`日志：${errorText(logR.reason)}`)
+    if (empR.status === 'fulfilled' && empR.value) employees.value = (empR.value as { records: EmployeeVO[] }).records
+    else if (empR.status === 'rejected') errors.push(`员工：${errorText(empR.reason)}`)
+    if (roleR.status === 'fulfilled' && roleR.value) roles.value = (roleR.value as { records: RoleVO[] }).records
+    else if (roleR.status === 'rejected') errors.push(`角色：${errorText(roleR.reason)}`)
+    if (treeR.status === 'fulfilled' && treeR.value) permissions.value = treeR.value as PermissionVO[]
+    else if (treeR.status === 'rejected') errors.push(`权限树：${errorText(treeR.reason)}`)
+    if (approvalR.status === 'fulfilled' && approvalR.value) approvals.value = (approvalR.value as { records: ApprovalVO[] }).records
+    else if (approvalR.status === 'rejected') errors.push(`审批：${errorText(approvalR.reason)}`)
+    if (logR.status === 'fulfilled' && logR.value) logs.value = (logR.value as { records: OperationLogVO[] }).records
+    else if (logR.status === 'rejected') errors.push(`日志：${errorText(logR.reason)}`)
     loading.value = false
     loadError.value = errors.length ? errors.join('；') : null
   }

@@ -70,3 +70,16 @@ export const savePromotion = (body: Record<string, unknown>) =>
   bizRequest<unknown>('art', { method: 'POST', url: '/promotions', data: body })
 export const stopPromotion = (id: string | number) =>
   bizRequest<unknown>('art', { method: 'POST', url: `/promotions/${id}/stop` })
+/* 陈列位（BR-11） */
+export const listShelfPositions = (storeId: string | number) =>
+  bizRequest<unknown>('art', { method: 'GET', url: '/shelf-positions', params: { storeId } })
+export const getShelfPosition = (id: string | number) =>
+  bizRequest<unknown>('art', { method: 'GET', url: `/shelf-positions/${id}` })
+export const saveShelfPosition = (body: Record<string, unknown>) =>
+  bizRequest<unknown>('art', { method: 'POST', url: '/shelf-positions', data: body })
+export const bindShelfPosition = (id: string | number, skuId: string | number) =>
+  bizRequest<unknown>('art', { method: 'POST', url: `/shelf-positions/${id}/bind`, params: { skuId } })
+export const unbindShelfPosition = (id: string | number) =>
+  bizRequest<unknown>('art', { method: 'POST', url: `/shelf-positions/${id}/unbind` })
+export const disableShelfPosition = (id: string | number) =>
+  bizRequest<unknown>('art', { method: 'POST', url: `/shelf-positions/${id}/disable` })

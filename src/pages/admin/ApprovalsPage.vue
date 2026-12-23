@@ -3,7 +3,7 @@
     <div class="page-head">
       <div>
         <p class="eyebrow">APPROVAL DESK · SYS #19 — #22</p>
-        <h1 class="page-title">审批中心。</h1>
+        <h1 class="page-title">待办审批</h1>
         <p class="page-desc">
           一套审批能力服务所有敏感动作：改价、报损、退款、改重、采购。额度内系统自动放行，超出才进这里。
         </p>

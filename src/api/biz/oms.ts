@@ -46,3 +46,34 @@ export const applyRefund = (body: Record<string, unknown>) =>
 /** 赔付：后端为独立资源 POST /compensations（CompensationCreateCmd），非 after-sales 子路径 */
 export const compensateAfterSale = (body: Record<string, unknown>) =>
   bizRequest<unknown>('oms', { method: 'POST', url: '/compensations', data: body })
+/* ---------------- 配送履约（DeliveryController） ---------------- */
+/** 创建配送单：POST /deliveries（DeliveryCreateCmd：orderId 必填，仅配送中订单可建） */
+export const createDelivery = (body: Record<string, unknown>) =>
+  bizRequest<unknown>('oms', { method: 'POST', url: '/deliveries', data: body })
+/** 配送单详情：GET /deliveries/{deliveryNo} */
+export const getDelivery = (deliveryNo: string) =>
+  bizRequest<unknown>('oms', { method: 'GET', url: `/deliveries/${deliveryNo}` })
+/** 取消配送单：POST /deliveries/{deliveryNo}/cancel?reason=（已完成/已取消不可取消） */
+export const cancelDelivery = (deliveryNo: string, params?: Record<string, unknown>) =>
+  bizRequest<unknown>('oms', { method: 'POST', url: `/deliveries/${deliveryNo}/cancel`, params })
+
+/* ---------------- 拣货任务（PickTaskController） ---------------- */
+/** 拣货任务分页：GET /pick-tasks?storeId&status&page&size */
+export const listPickTasks = (params?: Record<string, unknown>) =>
+  bizRequest<unknown>('oms', { method: 'GET', url: '/pick-tasks', params })
+/** 拣货任务详情：GET /pick-tasks/{taskNo} */
+export const getPickTask = (taskNo: string) =>
+  bizRequest<unknown>('oms', { method: 'GET', url: `/pick-tasks/${taskNo}` })
+
+/** 缺货上报：POST /pick-tasks/{taskNo}/shortage（ShortageReportCmd，lines 非空） */
+export const reportPickShortage = (taskNo: string, body: Record<string, unknown>) =>
+  bizRequest<unknown>('oms', { method: 'POST', url: `/pick-tasks/${taskNo}/shortage`, data: body })
+/** 顾客确认补差：POST /pick-tasks/{taskNo}/confirm-diff（2-待顾客确认→3-已复核） */
+export const confirmPickDiff = (taskNo: string) =>
+  bizRequest<unknown>('oms', { method: 'POST', url: `/pick-tasks/${taskNo}/confirm-diff` })
+/** 缺货等价替换：POST /pick-tasks/{taskNo}/shortage/substitute（ShortageSubstituteCmd，lines 非空） */
+export const substitutePickShortage = (taskNo: string, body: Record<string, unknown>) =>
+  bizRequest<unknown>('oms', { method: 'POST', url: `/pick-tasks/${taskNo}/shortage/substitute`, data: body })
+/** 缺货替换记录：GET /pick-tasks/{taskNo}/substitutes */
+export const listPickSubstitutes = (taskNo: string) =>
+  bizRequest<unknown>('oms', { method: 'GET', url: `/pick-tasks/${taskNo}/substitutes` })

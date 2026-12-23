@@ -166,7 +166,7 @@ async function submitCert() {
     <div class="page-head">
       <div>
         <p class="eyebrow">HR · CERTIFICATE</p>
-        <h1 class="page-title">证照。</h1>
+        <h1 class="page-title">证照</h1>
         <p class="page-desc">
           健康证、入职材料、培训证书统一台账。剩余天数为负数即已过期，过期健康证不得排班上岗。
         </p>

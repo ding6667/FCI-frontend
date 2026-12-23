@@ -241,7 +241,7 @@ async function doAction(kind: 'publish' | 'lock') {
     <div class="page-head">
       <div>
         <p class="eyebrow">HR · SCHEDULE</p>
-        <h1 class="page-title">排班。</h1>
+        <h1 class="page-title">排班</h1>
         <p class="page-desc">
           按周给员工落班次：草稿可改，发布后员工可见，锁定后不可再改。支持批量排班与复制上周。
         </p>

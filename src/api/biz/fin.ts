@@ -27,3 +27,52 @@ export const activeMetrics = (params?: Record<string, unknown>) =>
 /** 对账明细分页：GET /reconciliations?current&size */
 export const reconPage = (params?: Record<string, unknown>) =>
   bizRequest<unknown>('fin', { method: 'GET', url: '/reconciliations', params })
+/* ---------------- SKU 成本（CostController /sku-costs） ---------------- */
+/** 成本变动分页：GET /sku-costs?current&size&skuId&storeId&costType */
+export const skuCostPage = (params?: Record<string, unknown>) =>
+  bizRequest<unknown>('fin', { method: 'GET', url: '/sku-costs', params })
+/** 成本登记/调价：POST /sku-costs（SkuCostCmd） */
+export const createSkuCost = (body: Record<string, unknown>) =>
+  bizRequest<unknown>('fin', { method: 'POST', url: '/sku-costs', data: body })
+/** SKU 最新成本：GET /sku-costs/latest?skuId&storeId */
+export const latestSkuCost = (params?: Record<string, unknown>) =>
+  bizRequest<unknown>('fin', { method: 'GET', url: '/sku-costs/latest', params })
+
+/* ---------------- 发票（InvoiceController /invoices） ---------------- */
+/** 发票分页：GET /invoices?current&size&orderId&memberId&issueStatus */
+export const invoicePage = (params?: Record<string, unknown>) =>
+  bizRequest<unknown>('fin', { method: 'GET', url: '/invoices', params })
+/** 发票详情：GET /invoices/{id} */
+export const invoiceDetail = (id: number | string) =>
+  bizRequest<unknown>('fin', { method: 'GET', url: `/invoices/${id}` })
+/** 开票申请：POST /invoices（InvoiceApplyCmd） */
+export const applyInvoice = (body: Record<string, unknown>) =>
+  bizRequest<unknown>('fin', { method: 'POST', url: '/invoices', data: body })
+/** 开票结果回填：POST /invoices/{id}/issue（InvoiceIssueCmd） */
+export const issueInvoice = (id: number | string, body: Record<string, unknown>) =>
+  bizRequest<unknown>('fin', { method: 'POST', url: `/invoices/${id}/issue`, data: body })
+/** 红冲：POST /invoices/{id}/red-flush（InvoiceRedCmd） */
+export const redFlushInvoice = (id: number | string, body: Record<string, unknown>) =>
+  bizRequest<unknown>('fin', { method: 'POST', url: `/invoices/${id}/red-flush`, data: body })
+/** 作废：POST /invoices/{id}/void */
+export const voidInvoice = (id: number | string) =>
+  bizRequest<unknown>('fin', { method: 'POST', url: `/invoices/${id}/void` })
+
+/* ---------------- 支付/收款（PaymentController /payments，只读） ---------------- */
+/** 按订单查支付与退款流水：GET /payments?orderId（返回 List<PaymentVO>） */
+export const paymentsByOrder = (params?: Record<string, unknown>) =>
+  bizRequest<unknown>('fin', { method: 'GET', url: '/payments', params })
+/** 按支付流水号查询：GET /payments/{payNo} */
+export const paymentByPayNo = (payNo: string) =>
+  bizRequest<unknown>('fin', { method: 'GET', url: `/payments/${payNo}` })
+/** 日结实收合计：GET /payments/received?storeId&bizDate&channel（返回 BigDecimal） */
+export const paymentsReceived = (params: Record<string, unknown>) =>
+  bizRequest<unknown>('fin', { method: 'GET', url: '/payments/received', params })
+
+/* ---------------- 渠道对账补充操作（ReconciliationController） ---------------- */
+/** 单笔匹配：POST /reconciliations/{id}/match */
+export const matchRecon = (id: number | string) =>
+  bizRequest<unknown>('fin', { method: 'POST', url: `/reconciliations/${id}/match` })
+/** 差异处置：POST /reconciliations/{id}/mark-diff（MarkDiffCmd） */
+export const markDiffRecon = (id: number | string, body: Record<string, unknown>) =>
+  bizRequest<unknown>('fin', { method: 'POST', url: `/reconciliations/${id}/mark-diff`, data: body })

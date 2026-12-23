@@ -29,3 +29,6 @@ export const shipTransfer = (no: string) =>
   bizRequest<unknown>('stk', { method: 'POST', url: `/contract/transfers/${no}/ship` })
 export const receiveTransfer = (no: string, params?: Record<string, unknown>) =>
   bizRequest<unknown>('stk', { method: 'POST', url: `/contract/transfers/${no}/receive`, params })
+/** 报损记录详情：GET /waste-records/{id} */
+export const getWasteRecord = (id: string | number) =>
+  bizRequest<unknown>('stk', { method: 'GET', url: `/waste-records/${id}` })

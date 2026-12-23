@@ -182,14 +182,14 @@ async function submitLeaveForm() {
     <div class="page-head">
       <div>
         <p class="eyebrow">HR · LEAVE</p>
-        <h1 class="page-title">请假。</h1>
+        <h1 class="page-title">请假</h1>
         <p class="page-desc">
           请假走审批：待审期间可撤销，审批通过后写入排班与考勤。余额按假种与年度核算。
         </p>
       </div>
       <div class="page-actions">
         <div class="page-date">
-          本页待审 <b>{{ pending }}</b> 笔
+          本页待审 <b>{{ pending }} 笔</b>
         </div>
         <button v-if="appStore.can('hr:leave')" class="btn btn-primary" @click="openSubmit()">
           <Icon name="i-plus" />
@@ -305,24 +305,25 @@ async function submitLeaveForm() {
       </div>
     </div>
 
-    <div class="table-wrap" :style="{ marginTop: '12px' }">
-      <div class="filter-row" :style="{ borderTop: 0 }">
-        <div class="filter-chips">
-          <span :style="{ fontSize: '11px', color: 'var(--ink-soft)', fontWeight: 600 }">请假余额</span>
+    <div class="table-wrap balance-card">
+      <div class="balance-head">
+        <div>
+          <h2 class="balance-title">请假余额</h2>
+          <p class="balance-sub">按假种与年度核算，余额不足提交请假会返回 HR_005</p>
         </div>
         <div class="filter-tools">
-          <select v-model="balEmp" class="field" :style="{ width: '150px', height: '34px' }">
+          <select v-model="balEmp" class="field" :style="{ width: '160px' }">
             <option value="">本人</option>
             <option v-for="e in empOptions" :key="e.id" :value="e.id">{{ e.name }}</option>
           </select>
-          <input v-model="balYear" class="field" :style="{ width: '90px', height: '34px' }" type="number" />
+          <input v-model="balYear" class="field" :style="{ width: '96px' }" type="number" />
           <button class="btn btn-ghost" @click="void loadBalance()">
             <Icon name="i-refresh" />
             查询
           </button>
         </div>
       </div>
-      <table class="data-table dense">
+      <table class="data-table balance-table">
         <thead>
           <tr>
             <th>假种</th>
@@ -338,16 +339,13 @@ async function submitLeaveForm() {
               <td>{{ LEAVE_TYPE_LABEL[b.leaveType] }}</td>
               <td><span class="num">{{ b.year }}</span></td>
               <td>
-                <span class="num">{{ b.totalHours }}</span>
-                <span class="sub">小时</span>
+                <span class="num">{{ b.totalHours }}<small class="unit">小时</small></span>
               </td>
               <td>
-                <span class="num">{{ b.usedHours }}</span>
-                <span class="sub">小时</span>
+                <span class="num">{{ b.usedHours }}<small class="unit">小时</small></span>
               </td>
               <td>
-                <span class="num" :style="b.availableHours <= 0 ? { color: 'var(--red)' } : undefined">{{ b.availableHours }}</span>
-                <span class="sub">小时</span>
+                <span class="num" :style="b.availableHours <= 0 ? { color: 'var(--red)' } : undefined">{{ b.availableHours }}<small class="unit">小时</small></span>
               </td>
             </tr>
           </template>
@@ -357,8 +355,8 @@ async function submitLeaveForm() {
         </tbody>
       </table>
       <div class="table-foot">
-        <span>余额不足提交请假会返回 HR_005</span>
-        <span>撤销仅对待审与已通过记录可用</span>
+        <span>额度按年度重置，审批通过后计入已用</span>
+        <span>当前显示 {{ balances.length }} 个假种 · {{ balYear }} 年度</span>
       </div>
     </div>
 

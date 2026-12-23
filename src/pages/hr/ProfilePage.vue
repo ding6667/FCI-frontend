@@ -140,7 +140,7 @@ async function submit() {
     <div class="page-head">
       <div>
         <p class="eyebrow">HR · PROFILE</p>
-        <h1 class="page-title">人事档案。</h1>
+        <h1 class="page-title">人事档案</h1>
         <p class="page-desc">
           在基础员工档案之上补充合同、紧急联系人与证照信息。身份证号脱敏只读，不可在此修改。
         </p>

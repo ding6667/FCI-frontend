@@ -24,18 +24,16 @@ const NAV_GROUPS: NavGroup[] = [
     icon: 'i-dash',
     path: '/app/dashboard',
     children: [
-      { path: '/app/pos', label: '收银台', icon: 'i-pos' },
+      { path: '/app/dashboard', label: '工作台总览', icon: 'i-dash' },
+      { path: '/app/pos', label: '收银台', icon: 'i-pos', perm: 'store:counter' },
       { path: '/app/expiry', label: '临期处置', icon: 'i-expiry', perm: 'art:price:change' },
-      { path: '/app/orders', label: '订单履约', icon: 'i-orders' },
-      { path: '/app/inventory', label: '库存批次', icon: 'i-stock' },
     ],
   },
   {
     id: 'staff',
     label: '人员',
-    icon: 'i-members',
+    icon: 'i-user',
     children: [
-      { path: '/app/members', label: '会员', icon: 'i-members' },
       { path: '/app/admin/employees', label: '员工', icon: 'i-user', perm: 'employee:list' },
     ],
   },
@@ -53,23 +51,108 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    id: 'manage',
-    label: '经营管理',
+    id: 'art',
+    label: '商品中心',
     icon: 'i-box',
     children: [
-      { path: '/app/manage/products', label: '商品维护', icon: 'i-box', perm: 'art:product:view' },
-      { path: '/app/manage/marketing', label: '营销管理', icon: 'i-tag', perm: 'crm:coupon:view' },
-      { path: '/app/manage/purchase', label: '采购管理', icon: 'i-stock', perm: 'pur:po:view' },
-      { path: '/app/manage/bi', label: '经营看板', icon: 'i-dash', perm: 'fin:bi:view' },
+      { path: '/app/manage/products', label: '商品管理', icon: 'i-box', perm: 'art:product:view' },
+      { path: '/app/manage/products?tab=pricing', label: '价格与促销', icon: 'i-tag', perm: 'art:price:change' },
+      { path: '/app/manage/shelf-positions', label: '陈列管理', icon: 'i-shield', perm: 'art:shelf:view' },
+    ],
+  },
+  {
+    id: 'pur',
+    label: '采购管理',
+    icon: 'i-stock',
+    children: [
+      { path: '/app/manage/purchase?tab=po', label: '采购订单', icon: 'i-stock', perm: 'pur:po:view' },
+      { path: '/app/manage/purchase?tab=supplier', label: '供应商', icon: 'i-tag', perm: 'pur:supplier:view' },
+      { path: '/app/manage/purchase?tab=receipt', label: '收货管理', icon: 'i-receipt', perm: 'pur:receipt:view' },
+    ],
+  },
+  {
+    id: 'stk',
+    label: '库存管理',
+    icon: 'i-stock',
+    children: [
+      { path: '/app/inventory', label: '库存台账', icon: 'i-stock', perm: 'stk:inventory:view' },
+      { path: '/app/inventory-batches', label: '批次效期', icon: 'i-expiry', perm: 'stk:batch:view' },
+      { path: '/app/stocktake', label: '库存盘点', icon: 'i-check', perm: 'stk:stocktake:view' },
+      { path: '/app/transfer', label: '库存调拨', icon: 'i-shift', perm: 'stk:transfer:view' },
+      { path: '/app/waste-records', label: '报损登记', icon: 'i-receipt', perm: 'stk:waste:view' },
+    ],
+  },
+  {
+    id: 'store',
+    label: '门店运营',
+    icon: 'i-shield',
+    children: [
+      { path: '/app/store/profile', label: '门店档案', icon: 'i-shield', perm: 'store:store' },
+      { path: '/app/pos', label: '收银台', icon: 'i-pos', perm: 'store:counter' },
+      { path: '/app/store/shifts', label: '班次交接', icon: 'i-clock', perm: 'store:handover' },
+      { path: '/app/store/settlements', label: '日结与称重', icon: 'i-dash', perm: 'store:settlement' },
+      { path: '/app/ledger?tab=license', label: '门店证照', icon: 'i-receipt', perm: 'store:license' },
+      { path: '/app/ledger?tab=inspection', label: '食安台账', icon: 'i-check', perm: 'store:food-safety' },
+      { path: '/app/reservations', label: '预订单', icon: 'i-clock', perm: 'store:reservation' },
+    ],
+  },
+  {
+    id: 'omp',
+    label: '线上商城',
+    icon: 'i-tag',
+    children: [
+      { path: '/app/omp/platforms', label: '平台管理', icon: 'i-tag', perm: 'omp:platform' },
+      { path: '/app/omp/channel-allocs', label: '渠道分配', icon: 'i-stock', perm: 'omp:alloc' },
+      { path: '/app/omp/reviews', label: '平台评价', icon: 'i-receipt', perm: 'omp:review' },
+    ],
+  },
+  {
+    id: 'oms',
+    label: '订单中心',
+    icon: 'i-orders',
+    children: [
+      { path: '/app/orders', label: '订单管理', icon: 'i-orders', perm: 'oms:order:view' },
+      { path: '/app/after-sales', label: '售后服务', icon: 'i-shield', perm: 'oms:after-sale:view' },
+      { path: '/app/deliveries', label: '配送履约', icon: 'i-clock', perm: 'oms:delivery:view' },
+      { path: '/app/pick-tasks', label: '拣货任务', icon: 'i-check', perm: 'oms:pick:view' },
+    ],
+  },
+  {
+    id: 'crm',
+    label: '会员营销',
+    icon: 'i-members',
+    children: [
+      { path: '/app/members', label: '会员管理', icon: 'i-members', perm: 'member:view' },
+      { path: '/app/manage/marketing?tab=coupons', label: '优惠券', icon: 'i-tag', perm: 'coupon:view' },
+      { path: '/app/manage/marketing?tab=promotions', label: '营销触达', icon: 'i-receipt', perm: 'marketing:view' },
+    ],
+  },
+  {
+    id: 'fin',
+    label: '财务中心',
+    icon: 'i-dash',
+    children: [
+      { path: '/app/fin/cost', label: '成本管理', icon: 'i-box', perm: 'fin:cost:view' },
+      { path: '/app/fin/invoices', label: '发票管理', icon: 'i-receipt', perm: 'fin:invoice:view' },
+      { path: '/app/fin/payments', label: '收付款', icon: 'i-dash', perm: 'fin:payment:view' },
+      { path: '/app/fin/recon', label: '平台对账', icon: 'i-check', perm: 'fin:recon:view' },
+      { path: '/app/manage/bi', label: '经营报表', icon: 'i-dash', perm: 'fin:bi:view' },
     ],
   },
   {
     id: 'approval',
-    label: '审批中心',
+    label: '审批待办',
     icon: 'i-shield',
     path: '/app/admin/approvals',
     children: [
       { path: '/app/admin/approvals', label: '待办审批', icon: 'i-shield', perm: 'approval:list' },
+    ],
+  },
+  {
+    id: 'system',
+    label: '系统管理',
+    icon: 'i-shield',
+    children: [
       { path: '/app/admin/roles', label: '角色授权', icon: 'i-tag', perm: 'role:list' },
       { path: '/app/admin/permissions', label: '权限点', icon: 'i-box', perm: 'perm:list' },
       { path: '/app/admin/logs', label: '操作日志', icon: 'i-receipt', perm: 'audit:read' },
@@ -82,13 +165,34 @@ export const PAGE_TITLE: Record<string, string> = {
   '/app/pos': '收银台',
   '/app/expiry': '临期处置',
   '/app/orders': '订单履约',
-  '/app/inventory': '库存批次',
-  '/app/members': '会员',
-  '/app/manage/products': '商品维护',
+  '/app/inventory': '库存台账',
+  '/app/inventory-batches': '批次效期',
+  '/app/stocktake': '库存盘点',
+  '/app/transfer': '库存调拨',
+  '/app/receiving': '到货验收',
+  '/app/waste-records': '报损登记',
+  '/app/after-sales': '售后服务',
+  '/app/reservations': '预订单',
+  '/app/ledger': '门店台账',
+  '/app/deliveries': '配送履约',
+  '/app/pick-tasks': '拣货任务',
+  '/app/store/profile': '门店档案',
+  '/app/store/shifts': '班次交接',
+  '/app/store/settlements': '日结与称重',
+  '/app/members': '会员管理',
+  '/app/manage/products': '商品管理',
   '/app/manage/marketing': '营销管理',
   '/app/manage/purchase': '采购管理',
-  '/app/manage/bi': '经营看板',
-  '/app/admin/approvals': '审批中心',
+  '/app/manage/bi': '经营报表',
+  '/app/manage/shelf-positions': '陈列管理',
+  '/app/omp/platforms': '平台管理',
+  '/app/omp/channel-allocs': '渠道分配',
+  '/app/omp/reviews': '平台评价',
+  '/app/fin/cost': '成本管理',
+  '/app/fin/invoices': '发票管理',
+  '/app/fin/payments': '收付款',
+  '/app/fin/recon': '平台对账',
+  '/app/admin/approvals': '待办审批',
   '/app/admin/employees': '员工管理',
   '/app/admin/roles': '角色授权',
   '/app/admin/permissions': '权限点',
@@ -132,7 +236,7 @@ function ensureAdminLoaded() {
   const inAdminArea = p.startsWith('/app/admin') || p.startsWith('/app/hr')
   if (!inAdminArea || adminLoaded.value) return
   adminLoaded.value = true
-  void adminStore.refresh()
+  void adminStore.refresh(store.permissions)
 }
 onMounted(ensureAdminLoaded)
 watch(() => route.path, ensureAdminLoaded)
@@ -196,7 +300,7 @@ function clickGroup(group: NavGroup) {
 const crumbs = computed(() => {
   const groupLabel = groupOf(route.path)?.label ?? '门店作业'
   const title = PAGE_TITLE[route.path] ?? '工作台'
-  // 一级与页面同名时（工作台 / 审批中心）不重复显示
+  // 一级与页面同名时（工作台 / 待办审批）不重复显示
   return { groupLabel, title, same: groupLabel === title }
 })
 </script>

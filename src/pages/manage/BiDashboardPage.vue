@@ -72,7 +72,7 @@ onMounted(async () => { await loadDashboard(); await loadMetrics(); await loadRe
     <div class="page-head">
       <div>
         <p class="eyebrow">BI & RECONCILIATION · FIN</p>
-        <h1 class="page-title">经营看板。</h1>
+        <h1 class="page-title">经营看板</h1>
         <p class="page-desc">经营指标、指标下钻与支付对账；金额与状态均以后端为准。</p>
       </div>
       <div class="page-actions">

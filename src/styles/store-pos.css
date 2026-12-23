@@ -150,6 +150,28 @@ svg{display:block}
 .login-demo button{font-size:10px;font-weight:700;color:var(--orange);white-space:nowrap;padding:5px 2px}
 .login-help{font-size:9px;line-height:1.7;color:var(--muted);text-align:center;margin-top:14px}
 .login-help a{color:var(--green);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.login-demo{display:block}
+.login-demo-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.login-demo-head b{font-size:10px;color:var(--green);letter-spacing:.05em}
+.login-demo-head span{font-size:9px;color:var(--muted)}
+.demo-account-list{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-height:190px;overflow:auto;padding-right:2px}
+.demo-account{display:flex;align-items:center;gap:7px;text-align:left;border:1px solid rgba(47,107,73,.16);border-radius:8px;background:rgba(255,255,255,.56);padding:7px 8px;transition:border-color .15s,background .15s}
+.demo-account:hover{border-color:rgba(47,107,73,.5);background:#fff}
+.demo-avatar{flex:0 0 auto;width:24px;height:24px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font-size:10px;font-weight:700}
+.demo-main{min-width:0;display:flex;flex-direction:column;gap:1px}
+.demo-main b{font-size:10.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.demo-main small{font-size:8.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.demo-store{margin-left:auto;font-size:8px;color:var(--green);white-space:nowrap}
+.member-picker-list{display:flex;flex-direction:column;gap:7px;max-height:320px;overflow:auto;margin-top:10px;padding-right:2px}
+.member-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:9px 11px;transition:border-color .16s,background .16s,transform .16s}
+.member-item:hover{border-color:rgba(47,107,73,.45);background:rgba(217,229,193,.22);transform:translateY(-1px)}
+.member-avatar{flex:0 0 auto;width:32px;height:32px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700}
+.member-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.member-line{display:flex;align-items:center;gap:6px}
+.member-name{font-size:12.5px;color:var(--ink);font-weight:700}
+.member-level{display:inline-flex;align-items:center;border-radius:4px;padding:1px 5px;font-size:8.5px;font-weight:600;line-height:1.5}
+.member-meta{font-size:9.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.member-choose{flex:0 0 auto;font-size:9.5px;font-weight:700;color:var(--orange)}
 
 /* ================= 按钮 / 字段 ================= */
 .btn{

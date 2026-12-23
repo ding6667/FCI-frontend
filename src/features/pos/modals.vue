@@ -3,6 +3,7 @@ import { computed, defineComponent, h, nextTick, onMounted, ref } from 'vue'
 import ModalShell, { ModalFoot, ModalHead } from '@/components/ModalShell.vue'
 
 import { money, round2 } from '@/lib/format'
+import { levelOf } from '@/lib/pricing'
 import { selectPosTotals, useAppStore } from '@/store/useAppStore'
 
 /* ============================ 会员识别 ============================ */
@@ -39,14 +40,21 @@ export const MemberPickerModal = defineComponent({
             list.value.length
               ? h(
                   'div',
-                  { class: 'member-grid' },
+                  { class: 'member-picker-list' },
                   list.value.map((m) =>
                     h(
                       'button',
-                      { key: m.id, class: 'member-opt', onClick: () => store.chooseMember(m.id) },
+                      { key: m.id, class: 'member-item', onClick: () => store.chooseMember(m.id) },
                       [
-                        h('b', null, m.name),
-                        h('span', { class: 'meta' }, `${m.mask} · ${m.level} · ${m.points} 分 · ${m.coupons} 券`),
+                        h('span', { class: 'member-avatar' }, m.name.slice(0, 1)),
+                        h('span', { class: 'member-main' }, [
+                          h('span', { class: 'member-line' }, [
+                            h('b', { class: 'member-name' }, m.name),
+                            h('span', { class: `member-level ${levelOf(m).cls}` }, levelOf(m).name),
+                          ]),
+                          h('span', { class: 'member-meta' }, `${m.mask} · 积分 ${m.points} · 优惠券 ${m.coupons} 张`),
+                        ]),
+                        h('span', { class: 'member-choose' }, '选择'),
                       ],
                     ),
                   ),

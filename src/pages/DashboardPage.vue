@@ -20,7 +20,7 @@ const dashError = ref('')
 const metricVal = ref<unknown>(null)
 const todayDate = () => { const d = new Date(); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` }
 const loadDashboard = async () => {
-  if (!IS_API_MODE) return
+  if (!IS_API_MODE || !store.can('fin:bi:view')) return
   dashError.value = ''
   try {
     const sid = Number(store.currentStoreId) || 1
@@ -69,7 +69,7 @@ const channelCls = (channel: string) => (channel === '美团' ? 'mt' : channel =
     <div class="page-head">
       <div>
         <p class="eyebrow">DASHBOARD · {{ fmtDateCN(now) }} · A 班</p>
-        <h1 class="page-title">{{ greet }}，{{ store.employee.name || '店员' }}。</h1>
+        <h1 class="page-title">{{ greet }}，{{ store.employee.name || '店员' }}</h1>
         <p class="page-desc">
           今天有 <b>{{ pickable.length }}</b> 单待拣、<b>{{ pendingExpiry.length }}</b> 个临期批次需要处置；06:00
           到仓的丹东草莓已上架。
