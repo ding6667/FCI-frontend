@@ -56,3 +56,19 @@ export const replyReview = (id: number | string, body: { replyContent: string })
   bizRequest<unknown>('omp', { method: 'POST', url: `/reviews/${id}/reply`, data: body })
 export const deleteReview = (id: number | string) =>
   bizRequest<unknown>('omp', { method: 'DELETE', url: `/reviews/${id}` })
+
+/* ---------------- 扩展：购物车 / 投放位 / 平台拉单 ---------------- */
+export const getCart = (memberId: string | number, storeId: string | number) =>
+  bizRequest<unknown>('omp', { method: 'GET', url: '/cart', params: { memberId, storeId } })
+export const addCartItem = (body: Record<string, unknown>) =>
+  bizRequest<unknown>('omp', { method: 'POST', url: '/cart/items', data: body })
+export const updateCartItem = (id: string | number, qty: number) =>
+  bizRequest<unknown>('omp', { method: 'PUT', url: `/cart/items/${id}`, data: { qty } })
+export const deleteCartItem = (id: string | number) =>
+  bizRequest<unknown>('omp', { method: 'DELETE', url: `/cart/items/${id}` })
+export const listCampaignSlots = (params?: Record<string, unknown>) =>
+  bizRequest<unknown>('omp', { method: 'GET', url: '/campaign-slots', params })
+export const saveCampaignSlot = (body: Record<string, unknown>) =>
+  bizRequest<unknown>('omp', { method: 'POST', url: '/campaign-slots', data: body })
+export const mockPlatformPull = (platformId?: string | number) =>
+  bizRequest<unknown>('omp', { method: 'POST', url: '/platform-orders:mock-pull', params: { platformId } })

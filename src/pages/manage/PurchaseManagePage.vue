@@ -5,6 +5,7 @@ import Icon from '@/components/Icon.vue'
 import {
   listPurchaseOrders, createPurchaseOrder, releasePurchaseOrder, replenishSuggestions,
   listSuppliers, saveSupplier, listGoodsReceipts, receiveGoods,
+  listSupplierScores, refreshSupplierScores,
 } from '@/api/biz/pur'
 import { useAppStore } from '@/store/useAppStore'
 
@@ -23,6 +24,21 @@ const nowDateTime = () => { const d = new Date(); const p = (n: number) => Strin
 const today = () => nowDateTime().slice(0, 10)
 
 const store = useAppStore()
+
+const showSupplierScores = async () => {
+  try {
+    const data = await listSupplierScores()
+    const rows = listOf(data)
+    store.showToast(rows.length ? `供应商评分 ${rows.length} 条，首位：${str(rows[0].supplierId)} / ${str(rows[0].score)} 分` : '暂无供应商评分')
+  } catch (e) { store.showToast(`评分加载失败：${(e as Error).message}`, true) }
+}
+const refreshScores = async () => {
+  try {
+    await refreshSupplierScores()
+    store.showToast('供应商评分已重算')
+    await showSupplierScores()
+  } catch (e) { store.showToast(`评分重算失败：${(e as Error).message}`, true) }
+}
 const route = useRoute()
 const TAB_KEYS = ['po', 'supplier', 'receipt', 'replenish'] as const
 const initialTab = TAB_KEYS.includes(String(route.query.tab) as typeof TAB_KEYS[number])
@@ -129,7 +145,7 @@ onMounted(async () => { await loadSuppliers(); await loadPo(); await loadReceipt
         <h1 class="page-title">采购管理</h1>
         <p class="page-desc">采购单、供应商、到货验收与补货建议一站式处理；验收合格后入库并同步可售。</p>
       </div>
-      <div class="page-actions"><button class="btn btn-ghost" @click="loadPo(); loadSuppliers(); loadReceipts()"><Icon name="i-refresh" />刷新</button></div>
+      <div class="page-actions"><button class="btn btn-ghost" @click="showSupplierScores">供应商评分</button><button class="btn btn-ghost" @click="refreshScores">重算评分</button><button class="btn btn-ghost" @click="loadPo(); loadSuppliers(); loadReceipts()"><Icon name="i-refresh" />刷新</button></div>
     </div>
 
     <div class="filter-row"><div class="filter-chips">

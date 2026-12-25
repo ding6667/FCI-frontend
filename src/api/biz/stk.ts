@@ -32,3 +32,11 @@ export const receiveTransfer = (no: string, params?: Record<string, unknown>) =>
 /** 报损记录详情：GET /waste-records/{id} */
 export const getWasteRecord = (id: string | number) =>
   bizRequest<unknown>('stk', { method: 'GET', url: `/waste-records/${id}` })
+
+/* ---------------- 扩展：盘点确认调账 / 转制果切 ---------------- */
+export const confirmStocktake = (id: string | number) =>
+  bizRequest<unknown>('stk', { method: 'POST', url: `/stocktakes/${id}:confirm` })
+export const adjustStocktake = (id: string | number) =>
+  bizRequest<unknown>('stk', { method: 'POST', url: `/stocktakes/${id}:adjust` })
+export const reprocessWaste = (body: { recipeId: number; batchId: number; portions: number; operatorEmpId?: number }) =>
+  bizRequest<unknown>('stk', { method: 'POST', url: '/waste-records:reprocess', data: body })

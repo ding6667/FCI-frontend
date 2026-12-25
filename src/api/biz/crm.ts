@@ -40,3 +40,24 @@ export const rechargeBalance = (id: string | number, body: Record<string, unknow
 /** 储值流水：GET /members/{id}/balance/records（current/size/changeType） */
 export const balanceRecords = (id: string | number, params?: Record<string, unknown>) =>
   bizRequest<unknown>('crm', { method: 'GET', url: `/members/${id}/balance/records`, params })
+
+
+/* ---------------- 扩展：团购分佣 / 成长值 ---------------- */
+export const listGroupBuys = (params?: Record<string, unknown>) =>
+  bizRequest<unknown>('crm', { method: 'GET', url: '/group-buys', params })
+export const createGroupBuy = (body: Record<string, unknown>) =>
+  bizRequest<unknown>('crm', { method: 'POST', url: '/group-buys', data: body })
+export const joinGroupBuy = (id: string | number, body: Record<string, unknown>) =>
+  bizRequest<unknown>('crm', { method: 'POST', url: `/group-buys/${id}:join`, data: body })
+export const completeGroupBuy = (id: string | number) =>
+  bizRequest<unknown>('crm', { method: 'POST', url: `/group-buys/${id}:complete` })
+export const listGroupCommissions = (id: string | number) =>
+  bizRequest<unknown>('crm', { method: 'GET', url: `/group-buys/${id}/commissions` })
+export const listGrowthRecords = (memberId: string | number) =>
+  bizRequest<unknown>('crm', { method: 'GET', url: '/growth-records', params: { memberId } })
+export const addGrowthRecord = (body: Record<string, unknown>) =>
+  bizRequest<unknown>('crm', { method: 'POST', url: '/growth-records', data: body })
+export const relevelMember = (id: string | number) =>
+  bizRequest<unknown>('crm', { method: 'POST', url: `/members/${id}:relevel` })
+export const requestBudgetApproval = (id: string | number, body: Record<string, unknown>) =>
+  bizRequest<unknown>('crm', { method: 'POST', url: `/outreach-tasks/${id}:budget-approval`, data: body })

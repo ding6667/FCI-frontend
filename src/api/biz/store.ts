@@ -69,3 +69,17 @@ export const scheduleShift = (body: Record<string, unknown>) =>
   bizRequest<unknown>('store', { method: 'POST', url: '/shifts:schedule', data: body })
 export const handoverShift = (body: Record<string, unknown>) =>
   bizRequest<unknown>('store', { method: 'POST', url: '/shifts:handover', data: body })
+
+/* ---------------- 扩展：离线收银 / 退换货代理 / 排班校验 / 小票 ---------------- */
+export const createOfflineTrade = (body: Record<string, unknown>) =>
+  bizRequest<unknown>('store', { method: 'POST', url: '/offline-trades', data: body })
+export const syncOfflineTrades = () =>
+  bizRequest<unknown>('store', { method: 'POST', url: '/offline-trades:sync' })
+export const listOfflineTrades = (storeId?: string | number) =>
+  bizRequest<unknown>('store', { method: 'GET', url: '/offline-trades', params: { storeId } })
+export const proxyAfterSale = (body: Record<string, unknown>) =>
+  bizRequest<unknown>('store', { method: 'POST', url: '/after-sales:proxy', data: body })
+export const checkScheduleConflict = (employeeId: string | number, workDate: string) =>
+  bizRequest<unknown>('store', { method: 'GET', url: '/shifts:schedule-check', params: { employeeId, workDate } })
+export const printReceipt = (body: Record<string, unknown>) =>
+  bizRequest<unknown>('store', { method: 'POST', url: '/receipts:print', data: body })

@@ -76,3 +76,31 @@ export const matchRecon = (id: number | string) =>
 /** 差异处置：POST /reconciliations/{id}/mark-diff（MarkDiffCmd） */
 export const markDiffRecon = (id: number | string, body: Record<string, unknown>) =>
   bizRequest<unknown>('fin', { method: 'POST', url: `/reconciliations/${id}/mark-diff`, data: body })
+
+
+/* ---------------- 扩展：报表导出 / 发票 mock / 支付 mock / 成本审批 ---------------- */
+export function exportReportCsv(params: { from?: string; to?: string; storeId?: string | number }) {
+  const token = sessionStorage.getItem('fci:access_token') || localStorage.getItem('fci:access_token') || ''
+  const query = new URLSearchParams()
+  if (params.from) query.set('from', params.from)
+  if (params.to) query.set('to', params.to)
+  if (params.storeId) query.set('storeId', String(params.storeId))
+  return fetch(`/api/fin/reports/export?${query.toString()}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  }).then(async (res) => {
+    if (!res.ok) throw new Error(`导出失败：${res.status}`)
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `report_${params.from || 'all'}_${params.to || 'now'}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+  })
+}
+export const mockIssueInvoice = (id: string | number) =>
+  bizRequest<unknown>('fin', { method: 'POST', url: `/invoices/${id}:mock-issue` })
+export const mockPrepay = (body: Record<string, unknown>) =>
+  bizRequest<unknown>('fin', { method: 'POST', url: '/payments:mock-prepay', data: body })
+export const costApprovalCheck = (params: { skuId: string | number; newCost: number; storeId?: string | number }) =>
+  bizRequest<unknown>('fin', { method: 'GET', url: '/sku-costs:approval-check', params })

@@ -41,6 +41,7 @@ const FinCostPage = defineAsyncComponent(() => import('@/pages/manage/FinCostPag
 const FinInvoicePage = defineAsyncComponent(() => import('@/pages/manage/FinInvoicePage.vue'))
 const FinPaymentPage = defineAsyncComponent(() => import('@/pages/manage/FinPaymentPage.vue'))
 const FinReconPage = defineAsyncComponent(() => import('@/pages/manage/FinReconPage.vue'))
+const ExtToolsPage = defineAsyncComponent(() => import('@/pages/ExtToolsPage.vue'))
 
 /* 管理台（SYS 员工域）同样按页分包，只有拥有对应权限点的员工才会加载 */
 const EmployeesPage = defineAsyncComponent(() => import('@/pages/admin/EmployeesPage.vue'))
@@ -95,6 +96,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'fin/invoices', component: FinInvoicePage },
       { path: 'fin/payments', component: FinPaymentPage },
       { path: 'fin/recon', component: FinReconPage },
+      { path: 'ext-tools', component: ExtToolsPage },
       { path: 'admin/approvals', component: ApprovalsPage },
       { path: 'admin/employees', component: EmployeesPage },
       { path: 'admin/roles', component: RolesPage },

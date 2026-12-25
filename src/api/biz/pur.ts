@@ -24,3 +24,13 @@ export const listGoodsReceipts = (params?: Record<string, unknown>) =>
   bizRequest<unknown>('pur', { method: 'GET', url: '/goods-receipts', params })
 export const receiveGoods = (body: Record<string, unknown>) =>
   bizRequest<unknown>('pur', { method: 'POST', url: '/goods-receipts/receive', data: body })
+
+/* ---------------- 扩展：供应商评分 / 补货因子 / 预约窗口 ---------------- */
+export const listSupplierScores = (params?: Record<string, unknown>) =>
+  bizRequest<unknown>('pur', { method: 'GET', url: '/supplier-scores', params })
+export const refreshSupplierScores = (period?: string) =>
+  bizRequest<unknown>('pur', { method: 'POST', url: '/supplier-scores:refresh', params: { period } })
+export const replenishSuggestionsExt = (storeId?: string | number) =>
+  bizRequest<unknown>('pur', { method: 'GET', url: '/replenish-suggestions/ext', params: { storeId } })
+export const deliveryWindowCheck = (params: { storeId: string | number; arriveDate: string; timeWindow: string }) =>
+  bizRequest<unknown>('pur', { method: 'GET', url: '/delivery-appointments:window-check', params })

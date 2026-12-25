@@ -331,3 +331,16 @@ export async function getEmployeeProfile(empId: string): Promise<EmployeeProfile
 export function updateEmployeeProfile(empId: string, cmd: EmployeeProfileSaveCmd): Promise<null> {
   return request<null>({ url: `/employees/${empId}/profile`, method: 'PUT', data: cmd })
 }
+/* ------------------------------ 薪酬与排班校验扩展 ------------------------------ */
+
+export async function createPayroll(body: Record<string, unknown>): Promise<string> {
+  return String(await request<number>({ url: '/payrolls', method: 'POST', data: body }))
+}
+
+export function payPayroll(id: string | number): Promise<null> {
+  return request<null>({ url: `/payrolls/${id}:pay`, method: 'POST' })
+}
+
+export function checkEmployeeSchedule(employeeId: string | number, workDate: string): Promise<boolean> {
+  return request<boolean>({ url: '/inner/employee/schedules/check', method: 'GET', params: { employeeId, workDate } })
+}

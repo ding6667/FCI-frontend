@@ -77,3 +77,21 @@ export const substitutePickShortage = (taskNo: string, body: Record<string, unkn
 /** 缺货替换记录：GET /pick-tasks/{taskNo}/substitutes */
 export const listPickSubstitutes = (taskNo: string) =>
   bizRequest<unknown>('oms', { method: 'GET', url: `/pick-tasks/${taskNo}/substitutes` })
+
+/* ---------------- 扩展：退货复检 / 责任判定 / 履约路由 / 评价聚合 ---------------- */
+export const listReturnReceipts = (ticketNo?: string) =>
+  bizRequest<unknown>('oms', { method: 'GET', url: '/return-receipts', params: { ticketNo } })
+export const createReturnReceipt = (body: Record<string, unknown>) =>
+  bizRequest<unknown>('oms', { method: 'POST', url: '/return-receipts', data: body })
+export const inspectReturnReceipt = (id: string | number, body: Record<string, unknown>) =>
+  bizRequest<unknown>('oms', { method: 'POST', url: `/return-receipts/${id}:inspect`, data: body })
+export const decideLiability = (ticketNo: string, body: Record<string, unknown>) =>
+  bizRequest<unknown>('oms', { method: 'POST', url: `/after-sales/${ticketNo}:liability`, data: body })
+export const listFulfillmentPolicies = () =>
+  bizRequest<unknown>('oms', { method: 'GET', url: '/fulfillment-policies' })
+export const saveFulfillmentPolicy = (body: Record<string, unknown>) =>
+  bizRequest<unknown>('oms', { method: 'POST', url: '/fulfillment-policies', data: body })
+export const routeOrder = (orderNo: string) =>
+  bizRequest<unknown>('oms', { method: 'GET', url: `/orders/${orderNo}:route` })
+export const orderReviewStats = (storeId?: string | number) =>
+  bizRequest<unknown>('oms', { method: 'GET', url: '/reviews/stats', params: { storeId } })

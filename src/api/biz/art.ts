@@ -83,3 +83,22 @@ export const unbindShelfPosition = (id: string | number) =>
   bizRequest<unknown>('art', { method: 'POST', url: `/shelf-positions/${id}/unbind` })
 export const disableShelfPosition = (id: string | number) =>
   bizRequest<unknown>('art', { method: 'POST', url: `/shelf-positions/${id}/disable` })
+
+
+/* ---------------- 扩展：分级标准 / 商品图册 ---------------- */
+export const listGradeStandardAdmin = (categoryId?: string | number) =>
+  bizRequest<unknown>('art', { method: 'GET', url: '/grade-standards', params: { categoryId } })
+export const saveGradeStandard = (body: Record<string, unknown>) =>
+  bizRequest<unknown>('art', { method: 'POST', url: '/grade-standards', data: body })
+export const deleteGradeStandard = (id: string | number) =>
+  bizRequest<unknown>('art', { method: 'DELETE', url: `/grade-standards/${id}` })
+export const listProductImages = (productId: string | number) =>
+  bizRequest<unknown>('art', { method: 'GET', url: '/product-images', params: { productId } })
+export const saveProductImage = (body: Record<string, unknown>) =>
+  bizRequest<unknown>('art', { method: 'POST', url: '/product-images', data: body })
+export const deleteProductImage = (id: string | number) =>
+  bizRequest<unknown>('art', { method: 'DELETE', url: `/product-images/${id}` })
+
+/* 会员价计算（读取 CRM 等级折扣率） */
+export const calcMemberPrice = (params: { skuId: string | number; memberId: string | number; qty?: number }) =>
+  bizRequest<unknown>('art', { method: 'GET', url: '/prices/member-calc', params })

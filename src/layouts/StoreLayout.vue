@@ -27,6 +27,7 @@ const NAV_GROUPS: NavGroup[] = [
       { path: '/app/dashboard', label: '工作台总览', icon: 'i-dash' },
       { path: '/app/pos', label: '收银台', icon: 'i-pos', perm: 'store:counter' },
       { path: '/app/expiry', label: '临期处置', icon: 'i-expiry', perm: 'art:price:change' },
+      { path: '/app/ext-tools', label: '扩展能力中心', icon: 'i-box' },
     ],
   },
   {
@@ -192,6 +193,7 @@ export const PAGE_TITLE: Record<string, string> = {
   '/app/fin/invoices': '发票管理',
   '/app/fin/payments': '收付款',
   '/app/fin/recon': '平台对账',
+  '/app/ext-tools': '扩展能力中心',
   '/app/admin/approvals': '待办审批',
   '/app/admin/employees': '员工管理',
   '/app/admin/roles': '角色授权',

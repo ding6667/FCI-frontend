@@ -2,7 +2,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import Icon from '@/components/Icon.vue'
 import ModalShell, { ModalFoot, ModalHead } from '@/components/ModalShell.vue'
-import { invoicePage, applyInvoice, issueInvoice, redFlushInvoice, voidInvoice } from '@/api/biz/fin'
+import { invoicePage, applyInvoice, issueInvoice, redFlushInvoice, voidInvoice, mockIssueInvoice } from '@/api/biz/fin'
 import { useAppStore } from '@/store/useAppStore'
 
 type Rec = Record<string, unknown>
@@ -34,6 +34,14 @@ const total = ref(0)
 const pages = ref(1)
 const filterStatus = ref('')
 const filterOrderId = ref('')
+
+const doMockIssue = async (row: Rec) => {
+  try {
+    await mockIssueInvoice(str(row.id))
+    store.showToast('Mock 电子发票开具成功')
+    await load()
+  } catch (e) { store.showToast(errText(e), true) }
+}
 
 const load = async () => {
   loading.value = true
@@ -223,6 +231,7 @@ onMounted(load)
                   <td>
                     <div class="row-actions">
                       <button v-if="store.can('fin:invoice:manage') && num(row.issueStatus) === 0" class="action-link" @click="openIssue(row)">开具回填</button>
+                      <button v-if="store.can('fin:invoice:manage') && num(row.issueStatus) === 0" class="action-link" @click="doMockIssue(row)">Mock开票</button>
                       <button v-if="store.can('fin:invoice:manage') && num(row.issueStatus) === 1" class="action-link" @click="openRed(row)">红冲</button>
                       <button v-if="store.can('fin:invoice:manage') && (num(row.issueStatus) === 0 || num(row.issueStatus) === 2)" class="action-link red" :disabled="voiding" @click="doVoid(row)">作废</button>
                       <span v-if="num(row.issueStatus) === 3 || num(row.issueStatus) === 4" class="sub">—</span>

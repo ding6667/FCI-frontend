@@ -6,7 +6,7 @@ import {
   listCategories, saveCategory,
   listProducts, saveProduct, onShelfProduct, offShelfProduct,
   listSkusByProduct, saveSku, onShelfSku, offShelfSku,
-  listPricePlans, savePricePlan, listGradeStandards,
+  listPricePlans, savePricePlan, listGradeStandards, listGradeStandardAdmin,
 } from '@/api/biz/art'
 import { useAppStore } from '@/store/useAppStore'
 
@@ -43,6 +43,15 @@ const keyword = ref('')
 const products = ref<Rec[]>([])
 const productForm = reactive<Rec>({})
 const showProductForm = ref(false)
+
+const showGradeStandards = async () => {
+  try {
+    const data = await listGradeStandardAdmin(Number(categoryId.value) || undefined)
+    const rows = listOf(data)
+    const text = rows.map((r) => `${str(r.gradeCode)}/${str(r.gradeName)}×${str(r.priceFactor)}`).join('、')
+    store.showToast(rows.length ? `分级标准 ${rows.length} 条：${text}` : '当前分类暂无分级标准')
+  } catch (e) { store.showToast(`分级标准加载失败：${(e as Error).message}`, true) }
+}
 
 const loadCategories = async () => {
   try {
@@ -150,6 +159,7 @@ onMounted(async () => { await loadCategories(); await loadProducts() })
         <p class="page-desc">商品档案、分类、SKU 与价格方案统一维护；上架方可销售，价格方案按类型生效。</p>
       </div>
       <div class="page-actions">
+        <button class="btn btn-ghost" @click="showGradeStandards">分级标准</button>
         <button class="btn btn-ghost" @click="loadCategories(); loadProducts()"><Icon name="i-refresh" />刷新</button>
       </div>
     </div>

@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import Icon from '@/components/Icon.vue'
 import ModalShell, { ModalFoot, ModalHead } from '@/components/ModalShell.vue'
 import {
-  listPlatforms, createPlatform, updatePlatform, deletePlatform, updatePlatformSyncStatus,
+  listPlatforms, createPlatform, updatePlatform, deletePlatform, updatePlatformSyncStatus, mockPlatformPull,
 } from '@/api/biz/omp'
 import { useAppStore } from '@/store/useAppStore'
 
@@ -33,6 +33,14 @@ const filters = reactive<{ keyword: string; status: string }>({ keyword: '', sta
 const SYNC_STATUS: Record<number, string> = { 0: '中断', 1: '正常', 2: '降级' }
 const API_TYPES = ['OPEN_API', 'PUSH', 'PULL']
 const syncTone = (v: number) => (v === 1 ? 'tag-green' : v === 2 ? 'tag-amber' : 'tag-red')
+
+const doMockPull = async () => {
+  try {
+    const data = await mockPlatformPull()
+    const row = asRecord(data)
+    store.showToast(`Mock 拉单成功：${str(row.platformOrderNo)}（SKU ${str(row.skuId)} / ${str(row.amount)} 元）`)
+  } catch (e) { store.showToast(`Mock 拉单失败：${(e as Error).message}`, true) }
+}
 
 const load = async () => {
   loading.value = true
@@ -161,6 +169,7 @@ onMounted(load)
         <p class="page-desc">维护美团、饿了么、抖音等第三方平台档案与对接方式，跟踪接口同步状态。</p>
       </div>
       <div class="page-actions">
+        <button class="btn btn-ghost" @click="doMockPull">Mock拉单</button>
         <button class="btn btn-primary" @click="openCreate"><Icon name="i-plus" />新增平台</button>
         <button class="btn btn-ghost" @click="load"><Icon name="i-refresh" />刷新</button>
       </div>
