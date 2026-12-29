@@ -15,8 +15,9 @@ export const issueCoupon = (couponId: string, body: Record<string, unknown>) =>
 /** 券模板分页（发券前按名称匹配可用模板） */
 export const listCouponTemplates = (params?: Record<string, unknown>) =>
   bizRequest<unknown>('crm', { method: 'GET', url: '/coupons', params })
+/** 会员当前可用券（后端 GET /api/crm/coupons/usable?memberId=&storeId=&orderAmount=） */
 export const listUsableCoupons = (params?: Record<string, unknown>) =>
-  bizRequest<unknown>('crm', { method: 'GET', url: '/coupons:usable', params })
+  bizRequest<unknown>('crm', { method: 'GET', url: '/coupons/usable', params })
 /** 积分变动：POST /members/{id}/points（PointsChangeCmd，幂等 source+changeType+refNo） */
 export const changeMemberPoints = (id: string | number, body: Record<string, unknown>) =>
   bizRequest<unknown>('crm', { method: 'POST', url: `/members/${id}/points`, data: body })

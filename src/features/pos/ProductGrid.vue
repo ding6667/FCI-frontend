@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, reactive } from 'vue'
 import Icon from '@/components/Icon.vue'
 import { tint } from '@/lib/catalog'
 import { useAppStore } from '@/store/useAppStore'
@@ -7,6 +7,12 @@ import type { Product } from '@/types'
 
 const emit = defineEmits<{ (e: 'pick', pid: string): void }>()
 const store = useAppStore()
+
+/** 商品主图加载失败（如无图/网络异常）时回退 icon 对应的水果 SVG 插画 */
+const photoFailed = reactive<Record<string, boolean>>({})
+const markFailed = (id: string) => {
+  photoFailed[id] = true
+}
 
 const list = computed(() =>
   store.products.filter((p) => {
@@ -46,7 +52,14 @@ const isSoldOut = (p: Product) => String(p.stock).startsWith('0')
       :style="isSoldOut(p) ? { opacity: 0.58 } : undefined"
     >
       <div class="pp-art" :style="{ background: tint(p.icon) }">
-        <Icon :name="`fruit-${p.icon}`" />
+        <img
+          v-if="p.image && !photoFailed[p.id]"
+          class="pp-photo"
+          :src="p.image"
+          :alt="p.name"
+          @error="markFailed(p.id)"
+        />
+        <Icon v-else :name="`fruit-${p.icon}`" />
         <span class="pp-type">{{ p.loose ? '散称' : p.cat }}</span>
         <span v-if="p.nearExpiry" class="pp-remain">临期 {{ p.remain }} 天</span>
       </div>

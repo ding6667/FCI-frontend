@@ -46,6 +46,8 @@ export interface Product {
   /** 展示用库存文案，如 "39.4kg" */
   stock: string
   icon: string
+  /** 真实商品主图 URL（后端 art_product.main_image_url，如 /api/omp/m/res/products/9004.jpg）；缺省时回退 icon 的 SVG 插画 */
+  image?: string
   pinyin: string
   barcode: string
   nearExpiry?: boolean

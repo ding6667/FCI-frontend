@@ -1120,3 +1120,7 @@ textarea.field{height:auto;min-height:76px;padding:10px 12px;line-height:1.7;res
   .cash-count-box label{align-items:flex-start;flex-direction:column}
   .cash-count-box input{width:100%}
 }
+
+/* 收银台真实商品图（商品卡 / 销售单缩略图）；加载失败时由模板回退水果 SVG 插画 */
+.pp-art .pp-photo{width:54px;height:54px;border-radius:9px;object-fit:cover;display:block;background:#fff;box-shadow:0 4px 9px rgba(27,42,32,.18)}
+.tl-thumb .tl-photo{width:24px;height:24px;border-radius:4px;object-fit:cover;display:block;background:#fff}

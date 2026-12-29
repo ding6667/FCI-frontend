@@ -384,13 +384,31 @@ function mapOrderVo(vo: ApiRecord): Order {
 
 const PRODUCT_ICONS = ['apple', 'strawberry', 'orange', 'grape', 'mango', 'pear', 'watermelon', 'blueberry', 'cherry', 'cut', 'durian', 'gift']
 
+/** 商城商品（9001–9013）对应的水果插画键：主图加载失败时的兜底，也用于卡面底色 */
+const SKU_ICON: Record<string, string> = {
+  '9001': 'strawberry',
+  '9002': 'cherry',
+  '9003': 'mango',
+  '9004': 'apple',
+  '9005': 'orange',
+  '9006': 'watermelon',
+  '9007': 'grape',
+  '9008': 'blueberry',
+  '9009': 'cut',
+  '9010': 'durian',
+  '9011': 'pear',
+  '9012': 'tomato',
+  '9013': 'gift',
+}
+
 function pickProductIcon(skuId: string): string {
+  if (SKU_ICON[skuId]) return SKU_ICON[skuId]
   const n = Number(skuId)
   const idx = Number.isFinite(n) ? Math.abs(n) : skuId.length
   return PRODUCT_ICONS[idx % PRODUCT_ICONS.length]
 }
 
-/** SkuVO + 库存行 → 收银台 Product（id 即后端 SKU 主键，供下单直取） */
+/** SkuVO + 库存行 → 收银台 Product（id 即后端 SKU 主键，供下单直取；image 为商品主图） */
 function mapSkuToProduct(vo: ApiRecord, invBySku: Map<string, number>): Product {
   const skuId = strOf(vo.id)
   const loose = numOf(vo.weighType) === 1
@@ -407,10 +425,12 @@ function mapSkuToProduct(vo: ApiRecord, invBySku: Map<string, number>): Product 
       : loose
         ? `${onHand.toFixed(1)}kg`
         : `${Math.round(onHand)} ${unit || '件'}`
+  const categoryName = strOf(vo.categoryName)
+  const image = strOf(vo.mainImageUrl)
   return {
     id: skuId,
     name: strOf(vo.productName) || `SKU ${skuId}`,
-    cat: numOf(vo.categoryId) ? `分类${numOf(vo.categoryId)}` : '商品',
+    cat: categoryName || (numOf(vo.categoryId) ? `分类${numOf(vo.categoryId)}` : '商品'),
     price: numOf(vo.price),
     loose,
     tare: numOf(vo.tareWeight),
@@ -418,6 +438,7 @@ function mapSkuToProduct(vo: ApiRecord, invBySku: Map<string, number>): Product 
     remain: numOf(vo.shelfLifeDays),
     stock: sellable ? stockText : '0 缺货',
     icon: pickProductIcon(skuId),
+    image: image || undefined,
     pinyin: '',
     barcode: strOf(vo.barcode),
     nearExpiry: false,
@@ -604,7 +625,7 @@ export const useAppStore = defineStore('app', () => {
   const inventory = ref<InventoryRow[]>(INVENTORY.map((i) => ({ ...i })))
   /** 收银台商品目录（api 模式由 /art/skus 加载，mock 模式为演示数据） */
   const products = ref<Product[]>(IS_API_MODE ? [] : PRODUCTS.map((p) => ({ ...p })))
-  /** 当前会员可用券（api 模式由 /crm/coupons:usable 加载） */
+  /** 当前会员可用券（api 模式由 /crm/coupons/usable 加载） */
   const coupons = ref<PosCoupon[]>(IS_API_MODE ? [] : POS_COUPONS.map((c) => ({ ...c })))
   setProductCatalog(products.value)
   setCouponCatalog(coupons.value)

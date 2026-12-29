@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, reactive } from 'vue'
 import Icon from '@/components/Icon.vue'
 import { useNow } from '@/hooks/useNow'
 import { tint } from '@/lib/catalog'
@@ -18,6 +18,12 @@ const PAY_METHODS: { key: PayMethod; label: string; icon: string }[] = [
 const emit = defineEmits<{ (e: 'start-payment'): void }>()
 const now = useNow(10_000)
 const store = useAppStore()
+
+/** 销售单缩略图：主图加载失败时回退水果 SVG 插画 */
+const thumbFailed = reactive<Record<number, boolean>>({})
+const markThumbFailed = (uid: number) => {
+  thumbFailed[uid] = true
+}
 
 const member = computed(() =>
   store.posMemberId ? store.members.find((m) => m.id === store.posMemberId) ?? null : null,
@@ -102,7 +108,14 @@ const payTitle = (m: { key: PayMethod }) =>
         <div v-for="row in lineRows" :key="row.l.uid" class="ticket-line">
           <div class="tl-top">
             <span class="tl-thumb" :style="{ background: tint(row.p.icon) }">
-              <Icon :name="`fruit-${row.p.icon}`" />
+              <img
+                v-if="row.p.image && !thumbFailed[row.l.uid]"
+                class="tl-photo"
+                :src="row.p.image"
+                :alt="row.p.name"
+                @error="markThumbFailed(row.l.uid)"
+              />
+              <Icon v-else :name="`fruit-${row.p.icon}`" />
             </span>
             <div class="tl-main">
               <div class="tl-name">

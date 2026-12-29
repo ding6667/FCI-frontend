@@ -15,18 +15,18 @@ export const MEMBERS: Member[] = [
 ]
 
 export const PRODUCTS: Product[] = [
-  { id: 'apple', name: '红富士苹果', cat: '时令', price: 8.8, loose: true, tare: 0.02, batch: 'B20261101-02', remain: 7, stock: '39.4kg', icon: 'apple', pinyin: 'hongfushi hfs', barcode: '690100100001' },
-  { id: 'strawberry', name: '丹东草莓', cat: '浆果', price: 19.9, loose: false, batch: 'B20261102-01', remain: 4, stock: '26 盒', icon: 'strawberry', pinyin: 'dandongcaomei ddcm', barcode: '690100100002' },
-  { id: 'cherry', name: '智利车厘子', cat: '浆果', price: 39.9, loose: false, batch: 'B20261031-01', remain: 6, stock: '18 盒', icon: 'cherry', pinyin: 'zhilichelezi zlclz', barcode: '690100100003' },
-  { id: 'mango', name: '海南小台芒', cat: '时令', price: 12.9, loose: false, batch: 'B20261101-04', remain: 5, stock: '32 盒', icon: 'mango', pinyin: 'xiaotaimang xtm', barcode: '690100100004' },
-  { id: 'orange', name: '赣南脐橙', cat: '柑橘', price: 6.9, loose: true, tare: 0.015, batch: 'B20261030-02', remain: 9, stock: '51.2kg', icon: 'orange', pinyin: 'gannanqicheng gnqc', barcode: '690100100005' },
-  { id: 'grape', name: '阳光玫瑰', cat: '浆果', price: 25.9, loose: false, batch: 'B20261030-07', remain: 1, stock: '9 盒', icon: 'grape', pinyin: 'yangguangmeigui ygmg', barcode: '690100100006', nearExpiry: true },
-  { id: 'watermelon', name: '麒麟西瓜', cat: '瓜果', price: 3.9, loose: true, tare: 0, batch: 'B20261101-05', remain: 6, stock: '25 份', icon: 'watermelon', pinyin: 'qilinxigua qlxg', barcode: '690100100007' },
-  { id: 'blueberry', name: '云南蓝莓', cat: '浆果', price: 15.9, loose: false, batch: 'B20261029-11', remain: 3, stock: '15 盒', icon: 'blueberry', pinyin: 'yunnanlanmei ynlm', barcode: '690100100008' },
-  { id: 'cut', name: '每日果切拼盘', cat: '果切', price: 24.1, loose: false, batch: 'B20261028-09', remain: 2, stock: '6 盒', icon: 'cut', pinyin: 'guoqie gq', barcode: '690100100009', nearExpiry: true },
-  { id: 'durian', name: '金枕榴莲肉', cat: '果切', price: 49.9, loose: false, batch: 'B20261101-09', remain: 4, stock: '0 盒', icon: 'durian', pinyin: 'liulianrou llr', barcode: '690100100010' },
-  { id: 'pear', name: '秋月梨', cat: '时令', price: 9.9, loose: true, tare: 0.02, batch: 'B20261031-03', remain: 8, stock: '18.4kg', icon: 'pear', pinyin: 'qiuyueli qyl', barcode: '690100100011' },
-  { id: 'gift', name: '果链鲜果礼盒', cat: '礼盒', price: 128, loose: false, batch: 'B20261102-08', remain: 5, stock: '11 盒', icon: 'gift', pinyin: 'xianguolihe xglh', barcode: '690100100012' },
+  { id: 'apple', image: '/api/omp/m/res/products/9004.jpg', name: '红富士苹果', cat: '时令', price: 8.8, loose: true, tare: 0.02, batch: 'B20261101-02', remain: 7, stock: '39.4kg', icon: 'apple', pinyin: 'hongfushi hfs', barcode: '690100100001' },
+  { id: 'strawberry', image: '/api/omp/m/res/products/9001.jpg', name: '丹东草莓', cat: '浆果', price: 19.9, loose: false, batch: 'B20261102-01', remain: 4, stock: '26 盒', icon: 'strawberry', pinyin: 'dandongcaomei ddcm', barcode: '690100100002' },
+  { id: 'cherry', image: '/api/omp/m/res/products/9002.jpg', name: '智利车厘子', cat: '浆果', price: 39.9, loose: false, batch: 'B20261031-01', remain: 6, stock: '18 盒', icon: 'cherry', pinyin: 'zhilichelezi zlclz', barcode: '690100100003' },
+  { id: 'mango', image: '/api/omp/m/res/products/9003.jpg', name: '海南小台芒', cat: '时令', price: 12.9, loose: false, batch: 'B20261101-04', remain: 5, stock: '32 盒', icon: 'mango', pinyin: 'xiaotaimang xtm', barcode: '690100100004' },
+  { id: 'orange', image: '/api/omp/m/res/products/9005.jpg', name: '赣南脐橙', cat: '柑橘', price: 6.9, loose: true, tare: 0.015, batch: 'B20261030-02', remain: 9, stock: '51.2kg', icon: 'orange', pinyin: 'gannanqicheng gnqc', barcode: '690100100005' },
+  { id: 'grape', image: '/api/omp/m/res/products/9007.jpg', name: '阳光玫瑰', cat: '浆果', price: 25.9, loose: false, batch: 'B20261030-07', remain: 1, stock: '9 盒', icon: 'grape', pinyin: 'yangguangmeigui ygmg', barcode: '690100100006', nearExpiry: true },
+  { id: 'watermelon', image: '/api/omp/m/res/products/9006.jpg', name: '麒麟西瓜', cat: '瓜果', price: 3.9, loose: true, tare: 0, batch: 'B20261101-05', remain: 6, stock: '25 份', icon: 'watermelon', pinyin: 'qilinxigua qlxg', barcode: '690100100007' },
+  { id: 'blueberry', image: '/api/omp/m/res/products/9008.jpg', name: '云南蓝莓', cat: '浆果', price: 15.9, loose: false, batch: 'B20261029-11', remain: 3, stock: '15 盒', icon: 'blueberry', pinyin: 'yunnanlanmei ynlm', barcode: '690100100008' },
+  { id: 'cut', image: '/api/omp/m/res/products/9009.jpg', name: '每日果切拼盘', cat: '果切', price: 24.1, loose: false, batch: 'B20261028-09', remain: 2, stock: '6 盒', icon: 'cut', pinyin: 'guoqie gq', barcode: '690100100009', nearExpiry: true },
+  { id: 'durian', image: '/api/omp/m/res/products/9010.jpg', name: '金枕榴莲肉', cat: '果切', price: 49.9, loose: false, batch: 'B20261101-09', remain: 4, stock: '0 盒', icon: 'durian', pinyin: 'liulianrou llr', barcode: '690100100010' },
+  { id: 'pear', image: '/api/omp/m/res/products/9011.jpg', name: '秋月梨', cat: '时令', price: 9.9, loose: true, tare: 0.02, batch: 'B20261031-03', remain: 8, stock: '18.4kg', icon: 'pear', pinyin: 'qiuyueli qyl', barcode: '690100100011' },
+  { id: 'gift', image: '/api/omp/m/res/products/9013.jpg', name: '果链鲜果礼盒', cat: '礼盒', price: 128, loose: false, batch: 'B20261102-08', remain: 5, stock: '11 盒', icon: 'gift', pinyin: 'xianguolihe xglh', barcode: '690100100012' },
 ]
 
 export const POS_COUPONS: PosCoupon[] = [
